@@ -43,8 +43,8 @@ stateDiagram-v2
 | Phase | Scope | Status | Summary |
 | :--- | :--- | :---: | :--- |
 | **Phase 0** | Project Init, `pom.xml`, `compose.yaml`, Config | 🟡 **~90%** | `pom.xml` updated & verified (`./mvnw dependency:resolve` passes). `compose.yaml` (`pgvector/pgvector:pg16`) present. Remaining: configure `application.properties`/`application.yml` & remove duplicate `postgresContainer()` in `TestcontainersConfiguration.java`. |
-| **Phase 1** | Domain Records, JPA Entities, Repositories, `MatchingAgentState` | 🟡 **~75%** | All 3 JPA `@Entity` classes, 7 immutable domain `record`s (incl. `ScoringWeights`, `RankedCandidate`), and 3 `enum`s are complete and compile cleanly (`javac --release 17`). Remaining: implement `MatchingAgentState` (LangGraph4j `AgentState`), add 3 JPA repositories, and add Jackson round-trip unit test. |
-| **Phase 2** | Ingestion, Safe File Tools, Lucene BM25 + `pgvector` + RRF | ⚪ **Scaffolded** | Empty placeholder files created; implementation not started. |
+| **Phase 1** | Domain Records, JPA Entities, Repositories, `MatchingAgentState` | ✅ **Complete** | All 3 JPA `@Entity` classes, 7 domain `record`s, 3 `enum`s, `MatchingAgentState` (LangGraph4j `AgentState` + `appenderWithDuplicate`), 3 JPA repositories, and unit tests (`Phase1ModelSerializationTest`, `MatchingAgentStateTest`) pass (`./mvnw clean test`). |
+| **Phase 2** | Ingestion, Safe File Tools, Lucene BM25 + `pgvector` + RRF | ⚪ **Next (Scaffolded)** | Empty placeholder files created (`PathSandboxGuard` renamed); implementation next. |
 | **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ⚪ **Scaffolded** | Empty placeholder files created; implementation not started. |
 | **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ⚪ **Scaffolded** | Empty placeholder node files created; implementation not started. |
 | **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ⚪ **Scaffolded** | Empty placeholder controller/service files created; implementation not started. |
@@ -67,9 +67,8 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
   - `Recommendation` (`HIRE`, `BORDERLINE`, `NO_HIRE`), `Round` (`ROUND_1`, `ROUND_2`, `ROUND_3`), `EventType` (`NODE_START`, `NODE_END`, `TOOL_CALL`, `ERROR`, `SECURITY_BLOCK`, `VERIFICATION`)
 
 ### Known Cleanup Items (Before Phases 2–5)
-- `state/MatchingAgentState.java` is currently pseudocode and must be implemented extending LangGraph4j `AgentState` so `./mvnw clean compile` passes end to end.
 - `TestcontainersConfiguration.java` defines two `@ServiceConnection` `PostgreSQLContainer` beans (`pgvector/pgvector:pg16` and `postgres:latest`); remove the plain `postgres:latest` bean.
-- Minor placeholder naming/package cleanups to do before writing Phase 2+: rename `PathSandbocGuard.java` → `PathSandboxGuard.java`, replace duplicate `cli/TraceController.java` with `CliChatRunner.java`, move `DocumentParserPort.java` to `domain/ports/`, `PromptInjectionSanitizer.java` to `infrastructure/security/`, and `GroundingVerifierService.java` to `agent/verification/`.
+- Minor placeholder naming/package cleanups to do before writing Phase 2+: replace duplicate `cli/TraceController.java` with `CliChatRunner.java`, move `DocumentParserPort.java` to `domain/ports/`, `PromptInjectionSanitizer.java` to `infrastructure/security/`, and `GroundingVerifierService.java` to `agent/verification/`.
 
 ---
 
