@@ -6,6 +6,22 @@
 
 ---
 
+## 0. Current Implementation Status Tracker
+
+*Last updated against repository state:*
+
+| Phase | Status | Done | Remaining to Exit Phase |
+| :--- | :---: | :--- | :--- |
+| **Phase 0: Init & Config** | 🟡 **~90%** | `pom.xml` (Boot `4.2.1`, Spring AI `2.1.1`, Cloud `2026.0.1`, LangGraph4j `2.0.0-beta3`, Lucene `9.12.3`) verified via `./mvnw dependency:resolve`; `compose.yaml` (`pgvector/pgvector:pg16`) created. | Configure `application.properties`/`application.yml` (`spring.ai.*`, `app.agent.*`, datasource); remove duplicate `postgresContainer()` bean in `TestcontainersConfiguration.java`. |
+| **Phase 1: Domain, State & Persistence** | 🟡 **~75%** | All 3 JPA `@Entity` classes (`CandidateEntity`, `AgentCheckpointEntity`, `ExecutionTraceEntity`), 7 domain `record`s (`ScoringWeights`, `JobRequirements`, `EvidenceCitation`, `CandidateEvaluation`, `RankedCandidate`, `RankSnapshot`, `MatchReport`), and 3 `enum`s (`Recommendation`, `Round`, `EventType`) compile cleanly (`javac --release 17`). | 1. Implement `MatchingAgentState` (LangGraph4j `AgentState` + append channel).<br>2. Add `CandidateRepository`, `CheckpointRepository`, `TraceRepository` in `infrastructure/persistence/`.<br>3. Add Jackson JSON round-trip unit test & confirm `./mvnw clean compile` passes.<br>4. Optional: split `entities/` into `domain/entity/` and `domain/model/`. |
+| **Phase 2: Ingestion & Hybrid Search** | ⚪ **Scaffolded** | Empty placeholder files created (`DocumentParserPort`, `TikaResumeParser`, `ResumeSectionChunker`, `MetaDataExtractor`, `PathSandbocGuard`, `PgVectorAdapter`, `HybridSearchService`, `ResumeIngestionService`). | Implement all classes + create missing `LuceneBm25Adapter.java`; fix typo `PathSandbocGuard` → `PathSandboxGuard`; move `DocumentParserPort` → `domain/ports/`. |
+| **Phase 3: Tools & Guardrails** | ⚪ **Scaffolded** | Empty placeholders created (`FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `GroundingVerifierService`, `PromptInjectionSanitizer`). | Implement `@Tool` methods + deterministic grounding & injection guard; move sanitizer/verifier to their target packages. |
+| **Phase 4: Graph & Multi-Round Pipeline** | ⚪ **Scaffolded** | Empty placeholder nodes (`ParseNode`, `ExtractRequirementsNode`, `SearchResumesNode`, `RankCandidatesNode`, `GenerateReportNode`, `HumanFeedbackNode`) and `ScreeningRoundStrategy`. | Implement nodes, strategies, `MatchingGraphConfig`, edge routers, checkpoint saver, and trace event listener. |
+| **Phase 5: Chat API, Refinement & Trace** | ⚪ **Scaffolded** | Empty placeholders (`ChatController`, `TraceController`, `ChatSessionService`, `IntentRouterService`, `RankDeltaExplainerService`). | Implement REST/SSE endpoints, Rank Delta math, CLI runner (replace duplicate `cli/TraceController.java` with `CliChatRunner.java`). |
+| **Phase 6: 25+ Evals & CI Gate** | ⚪ **Not Started** | — | Golden eval dataset, metrics calculator, boundary/security tests, `.github/workflows/ci-evals.yml`. |
+
+---
+
 ## 1. Scoring Strategy: Achieving a 5/5 (360-Degree Assessment Plan)
 
 ### 1.1 Assignment Rubric Breakdown (from `problem-statement.md`)
@@ -300,17 +316,21 @@ In LangGraph (and LangGraph4j), **everything revolves around State**. If your st
 
 #### Files & Entities to Create
 
-| File Name | Package | Pattern / Type | Responsibility & Key Fields |
-| :--- | :--- | :--- | :--- |
-| `JobRequirements` | `domain.model` | Immutable `record` | `roleTitle`, `mustHaveSkills` (`List<String>`), `niceToHaveSkills` (`List<String>`), `minYearsExperience` (`int`), `domainConstraints` (`List<String>`), `weights` (`ScoringWeights`). |
-| `EvidenceCitation` | `domain.model` | Immutable `record` | `resumeId`, `chunkId`, `sectionName` (e.g., `"Experience"`), `exactQuote`, `verified` (`boolean`). |
-| `CandidateEvaluation` | `domain.model` | Immutable `record` | `candidateId`, `candidateName`, `yearsExperience`, `mustHaveMatchRatio`, `niceToHaveMatchRatio`, `weightedScore`, `roundReached` (`ROUND_1`/`ROUND_2`/`ROUND_3`), `recommendation` (`HIRE`/`BORDERLINE`/`NO_HIRE`), `strengths`, `gaps`, `improvementSuggestions`, `citations` (`List<EvidenceCitation>`). |
-| `RankSnapshot` | `domain.model` | Immutable `record` | `iterationNumber`, `criteriaSummary`, `orderedCandidateScores` (`Map<String, Double>` or ordered list of `(candidateId, rank, score)`). Used for Rank Delta explanations! |
-| `MatchReport` | `domain.model` | Immutable `record` | `sessionId`, `jdSummary`, `totalScreened`, `top10Ids`, `evaluations` (`List<CandidateEvaluation>`), `rankDeltaExplanation` (`String`), `generatedAt`. |
-| `CandidateEntity` | `domain.entity` | JPA `@Entity` | Relational metadata: `id` (UUID), `fullName`, `email`, `filePath`, `totalYearsExperience`, `skillsJson` / normalized collection, `rawTextHash`, `createdAt`. |
-| `AgentCheckpointEntity` | `domain.entity` | JPA `@Entity` | `id`, `sessionId`, `nodeName`, `stepIndex`, `serializedStateJson` (`TEXT`/`JSONB`), `createdAt`. |
-| `ExecutionTraceEntity` | `domain.entity` | JPA `@Entity` | `id`, `sessionId`, `nodeName`, `eventType` (`NODE_START`, `NODE_END`, `TOOL_CALL`, `VERIFICATION`), `inputSummary`, `outputSummary`, `durationMs`, `promptTokens`, `completionTokens`, `errorMessage`, `createdAt`. |
-| `MatchingAgentState` | `agent.state` | LangGraph4j `AgentState` | Keys: `sessionId`, `conversationHistory` (append reducer), `rawJd`, `jobRequirements`, `candidatePoolIds` (Round 1 top 10), `evaluations` (Round 2/3), `previousRankSnapshot`, `currentRankSnapshot`, `matchReport`, `pendingUserAction`, `iterationCount`. |
+| File Name | Package (Target / Current) | Pattern / Type | Responsibility & Key Fields | Status |
+| :--- | :--- | :--- | :--- | :---: |
+| `ScoringWeights` | `domain.model` / `entities` | Immutable `record` | `mustHaveWeight`, `niceToHaveWeight`, `experienceWeight` (validates non-negative & sum `== 1.0`, `defaults()` = `0.60/0.25/0.15`). | ✅ Done |
+| `JobRequirements` | `domain.model` / `entities` | Immutable `record` | `roleTitle`, `mustHaveSkills`, `niceToHaveSkills`, `minExperience` (`double`), `maxExperience` (`Double`, nullable), `domainConstraints`, `scoringWeights` (`ScoringWeights`). | ✅ Done |
+| `EvidenceCitation` | `domain.model` / `entities` | Immutable `record` | `resumeId`, `chunkId`, `sectionName`, `candidateId`, `exactQuote`, `verified` (`boolean`). | ✅ Done |
+| `CandidateEvaluation` | `domain.model` / `entities` | Immutable `record` | `candidateId`, `resumeId`, `candidateName`, `yearsOfExperience` (`double`), `mustHaveMatchRatio`, `niceToHaveMatchRatio`, `weightedScore` (`double`), `roundReached`, `recommendation`, `strengths`, `gaps`, `improvementSuggestions`, `citations`. | ✅ Done |
+| `RankedCandidate` | `domain.model` / `entities` | Immutable `record` | `candidateId`, `rank`, `totalScore`, `mustHaveRatio`, `niceToHaveRatio`, `experienceScore`. | ✅ Done |
+| `RankSnapshot` | `domain.model` / `entities` | Immutable `record` | `iterationNumber`, `criteriaSummary`, `orderedCandidates` (`List<RankedCandidate>`). Used for Rank Delta explanations! | ✅ Done |
+| `MatchReport` | `domain.model` / `entities` | Immutable `record` | `sessionId`, `jdSummary`, `totalScreened` (`int`), `top10Ids` (`List<String>`), `evaluations`, `rankDeltaExplanation`, `generatedAt` (`Instant`). | ✅ Done |
+| `Recommendation` / `Round` / `EventType` | `domain.model` / `entities` | `enum`s | `HIRE`/`BORDERLINE`/`NO_HIRE`; `ROUND_1`/`ROUND_2`/`ROUND_3`; `NODE_START`/`NODE_END`/`TOOL_CALL`/`ERROR`/`SECURITY_BLOCK`/`VERIFICATION`. | ✅ Done |
+| `CandidateEntity` | `domain.entity` / `entities` | JPA `@Entity` | Table `candidates` + `candidate_skills` (`@ElementCollection`): UUID `id`, `name`, `email`, `filepath`, `skills`, unique `rawTextHash`, `totalExperience`, `createdAt`, `updatedAt`. | ✅ Done |
+| `AgentCheckpointEntity` | `domain.entity` / `entities` | JPA `@Entity` | Table `agent_checkpoints` (indexed `(session_id, step_index)`): UUID `checkpointId`, `sessionId`, `nodeName`, `stepIndex`, `serializedStateJson` (`TEXT`), immutable `createdAt`. | ✅ Done |
+| `ExecutionTraceEntity` | `domain.entity` / `entities` | JPA `@Entity` | Table `execution_traces` (indexed `(session_id, created_at)`): UUID `traceId`, `sessionId`, `nodeName`, `@Enumerated(STRING) eventType`, `inputSummary`/`outputSummary`/`errorMessage` (`TEXT`), `durationMs` (`long`), token counts, immutable `createdAt`. | ✅ Done |
+| `CandidateRepository`, `CheckpointRepository`, `TraceRepository` | `infrastructure.persistence` | Spring Data JPA | Query/persist candidates (by `rawTextHash`), latest session checkpoint (`findTopBySessionIdOrderByStepIndexDesc`), and ordered traces (`findBySessionIdOrderByCreatedAtAsc`). | ⬜ Next |
+| `MatchingAgentState` | `agent.state` / `state` | LangGraph4j `AgentState` | Keys: `sessionId`, `conversationHistory` (append channel), `rawJd`, `jobRequirements`, `candidatePoolIds`, `evaluations`, `previousRankSnapshot`, `currentRankSnapshot`, `matchReport`, `pendingUserAction`, `iterationCount`. | 🟡 Stub |
 
 #### Mentor's Step-by-Step Instructions for Phase 1
 1. Start by defining your pure Java `record`s in `domain.model` with zero framework annotations (except optional Jackson/Bean Validation annotations).
