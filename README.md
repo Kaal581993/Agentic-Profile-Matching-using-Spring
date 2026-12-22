@@ -46,8 +46,8 @@ stateDiagram-v2
 | **Phase 1** | Domain Records, JPA Entities, Repositories, `MatchingAgentState` | ✅ **Complete** | All 3 JPA `@Entity` classes, 7 domain `record`s, 3 `enum`s, `MatchingAgentState` (LangGraph4j `AgentState` + `appenderWithDuplicate`), 3 JPA repositories, and unit tests (`Phase1ModelSerializationTest`, `MatchingAgentStateTest`) pass (`./mvnw clean test`). |
 | **Phase 2** | Ingestion, Safe File Tools, Lucene BM25 + `pgvector` + RRF | ✅ **Complete** | `PathSandboxGuard`, `TikaResumeParser`, `MetaDataExtractor`, `ResumeSectionChunker`, `LuceneBm25Adapter`, `PgVectorAdapter`, `HybridSearchService` (RRF), `ResumeIngestionService`, domain ports & models, and unit tests all pass. |
 | **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ✅ **Complete** | `PromptInjectionSanitizer`, `GroundingVerifierService`, `FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `ComparisonResult`, `CandidateEvaluationRepository`, and unit tests all pass. |
-| **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ⚪ **Next (Scaffolded)** | Empty placeholder node files created; implementation next. |
-| **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ⚪ **Scaffolded** | Empty placeholder controller/service files created; implementation not started. |
+| **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ✅ **Complete** | Event-driven tracing (`TraceEventListener`, `TracedNodeAction`), `PostgresCheckpointStore`, 3-round pipeline (`InitialScreenStage`, `DeepAnalysisStage`, `FinalDecisionStage`), `RankDeltaExplainerService`, all 6 nodes, `MatchingGraphConfig`, and unit tests pass. |
+| **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ⚪ **Next** | Implementing REST/SSE endpoints, `IntentRouterService`, `ChatSessionService`, `TraceController`, and `CliChatRunner`. |
 | **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ⚪ **Not Started** | Planned per [project-implementation-plan.md](project-implementation-plan.md). |
 
 ---

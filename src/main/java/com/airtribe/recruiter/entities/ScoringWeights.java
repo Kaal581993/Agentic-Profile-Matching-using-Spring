@@ -1,10 +1,12 @@
 package com.airtribe.recruiter.entities;
 
+import java.io.Serializable;
+
 public record ScoringWeights(
     double mustHaveWeight,
     double niceToHaveWeight,
     double experienceWeight
-) {
+) implements Serializable {
     private static final double TOLERANCE = 1e-6;
 
     public ScoringWeights {

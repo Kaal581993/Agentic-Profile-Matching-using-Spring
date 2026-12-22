@@ -1,5 +1,6 @@
 package com.airtribe.recruiter.entities;
 
+import java.io.Serializable;
 import java.util.List;
 
 public record JobRequirements(
@@ -10,7 +11,7 @@ public record JobRequirements(
     Double maxExperience,
     List<String> domainConstraints,
     ScoringWeights scoringWeights
-) {
+) implements Serializable {
     public JobRequirements {
         mustHaveSkills = mustHaveSkills == null ? List.of() : List.copyOf(mustHaveSkills);
         niceToHaveSkills = niceToHaveSkills == null ? List.of() : List.copyOf(niceToHaveSkills);
