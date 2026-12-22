@@ -1,0 +1,56 @@
+name: Cross-Platform Desktop Builds (Qt6/QML)
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ "desktop-qml/**", ".github/workflows/desktop-release.yml" ]
+  pull_request:
+    branches: [ main ]
+    paths: [ "desktop-qml/**", ".github/workflows/desktop-release.yml" ]
+  workflow_dispatch:
+
+jobs:
+  build-qml-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: talentmatch-desktop-linux
+            qt_modules: ""
+          - os: windows-latest
+            artifact: talentmatch-desktop-windows
+            qt_modules: ""
+          - os: macos-latest
+            artifact: talentmatch-desktop-macos
+            qt_modules: ""
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.*'
+
+      - name: Configure CMake
+        run: cmake -S desktop-qml -B build-qml -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build native desktop binary
+        run: cmake --build build-qml --config Release
+
+      - name: Stage Windows DLLs (windeployqt)
+        if: runner.os == 'Windows'
+        run: windeployqt --qmldir desktop-qml/qml build-qml/Release/talentmatch-desktop.exe
+
+      - name: Upload desktop binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            build-qml/talentmatch-desktop
+            build-qml/talentmatch-desktop.app
+            build-qml/Release/

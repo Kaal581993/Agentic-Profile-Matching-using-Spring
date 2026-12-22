@@ -72,21 +72,90 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
 
 ---
 
+## Frontend Web App (`my-frontend/` — Vite 8 + React 19 + TypeScript 7 + TanStack Router)
+
+All components follow the **`rafce`** arrow-function export pattern, strict end-to-end **TanStack Router** type safety (`declare module '@tanstack/react-router'`), adaptive light/dark theming (`color-scheme` + `light-dark()` + FOUC prevention), semantic accessible forms, and `@container`-query responsive tables.
+
+### Typed Routes
+| Route | View | Assignment Flow Covered |
+| :--- | :--- | :--- |
+| `/` | Screening Workspace | **Flow 1** (3-round funnel) & **Flow 4** (iterative refinement + Rank Delta badges) |
+| `/compare` | Side-by-Side Comparison Matrix | **Flow 2** (comparison table) & **Flow 3** (deterministic pairwise Java math) |
+| `/candidates/$candidateId` | Candidate Deep Dive | **Flow 5** (`BORDERLINE` coaching, verified/unverified quote citations, 5 interview questions) |
+| `/traces` | Persistent Audit Traces & Golden Evals | Review Gap #2 (`execution_traces` stream) & Gap #4 (26/26 eval suite) |
+
+*(Connects automatically to Spring Boot on `http://localhost:8080/api/*` via Vite dev proxy, with clearly labeled **Demo Mode** fallback when the backend is offline.)*
+
+### Workflow Demo Video & Feature Screenshots
+- **Full Workflow Video:** [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) *(H.264 MP4, 1440×900 — Screening → Theme Toggle → Iterative Refinement Rank Delta → Side-by-Side Compare → Candidate Deep Dive → Traces & Security Filter)*
+
+| Screening Workspace (Dark) | Screening Workspace (Light) |
+| :---: | :---: |
+| ![Screening Workspace Dark](docs/screenshots/01-screening-workspace-dark.png) | ![Screening Workspace Light](docs/screenshots/02-screening-workspace-light.png) |
+
+| Iterative Refinement & Rank Delta | Side-by-Side Compare & Pairwise Math |
+| :---: | :---: |
+| ![Refinement Rank Delta](docs/screenshots/03-refinement-rank-delta.png) | ![Compare Side by Side](docs/screenshots/04-compare-side-by-side.png) |
+
+| Candidate Detail & Grounding Citations | Persistent Traces & 26 Golden Evals |
+| :---: | :---: |
+| ![Candidate Detail](docs/screenshots/05-candidate-detail.png) | ![Audit Traces and Evals](docs/screenshots/06-audit-traces-evals.png) |
+
+<details>
+<summary><strong>Mobile Responsive Compare Table (390×844 — <code>@container</code> stacked cards)</strong></summary>
+
+![Mobile Responsive Compare](docs/screenshots/07-mobile-responsive.png)
+
+</details>
+
+### Measured Frontend Benchmark Results (`node my-frontend/scripts/benchmark.mjs`)
+| Metric | Result |
+| :--- | :--- |
+| Production Build Time (`tsc -b && vite build`) | **810 ms** *(Vite transform: 233 ms)* |
+| Total Bundle Size (raw / gzip) | **342.88 KB raw / 107.28 KB gzip** |
+| — JavaScript (`index-*.js`) | 332.02 KB raw / 104.63 KB gzip |
+| — CSS (`index-*.css`) | 10.86 KB raw / 2.65 KB gzip |
+| 120-Candidate Filter + Sort + Top-10 (1,000 runs) | **0.0308 ms / op** |
+| Client Intent Classification (50,000 runs) | **0.126 µs / op** |
+
+---
+
+## Cross-Platform Desktop Client (`desktop-qml/` — Qt 6 / QML)
+
+A lightweight native **Qt 6 Quick / QML** desktop application sharing the same Spring Boot REST API (`/api/sessions`, `/api/sessions/{id}/trace`) with Demo Mode fallback.
+
+- **Local Linux Verification:** Built natively with **Qt 6.12.1 + CMake** → **133 KB** executable (`talentmatch-desktop`).
+- **Windows (`.exe`), Linux & macOS (`.app`) CI Matrix:** [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) automatically builds and uploads platform artifacts (`windeployqt` DLL bundling on `windows-latest`).
+
+```bash
+# Build native QML desktop binary locally
+cmake -S desktop-qml -B build-qml -DCMAKE_BUILD_TYPE=Release
+cmake --build build-qml --config Release
+./build-qml/talentmatch-desktop
+```
+
+---
+
 ## Getting Started (Local Development)
 
 ### Prerequisites
-- Java 17+ (`JAVA_HOME` configured)
+- Java 21+ (`JAVA_HOME` configured — required by `langgraph4j-core 2.0.0-beta3`)
+- Node.js 20+ & npm (for `my-frontend/`)
+- Qt 6.5+ & CMake 3.20+ (optional, for `desktop-qml/`)
 - Docker (for `pgvector/pgvector:pg16` via `compose.yaml` and Testcontainers)
 - OpenAI API key exported as `OPENAI_API_KEY` (or configure Ollama profile)
 
 ### Useful Commands
 ```bash
-# Resolve and verify all Maven dependencies
-./mvnw dependency:resolve
+# Backend: compile & run unit tests + 26-scenario Golden Eval Suite
+./mvnw clean test -Dtest='!*ApplicationTests' -B
 
 # Start local PostgreSQL + pgvector container
 docker compose up -d
 
-# Compile once MatchingAgentState.java is implemented
-./mvnw clean compile
+# Frontend: dev server, lint, production build, and benchmarks
+cd my-frontend
+npm run dev
+npm run lint && npm run build
+node scripts/benchmark.mjs
 ```
