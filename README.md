@@ -48,7 +48,7 @@ stateDiagram-v2
 | **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ✅ **Complete** | `PromptInjectionSanitizer`, `GroundingVerifierService`, `FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `ComparisonResult`, `CandidateEvaluationRepository`, and unit tests all pass. |
 | **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ✅ **Complete** | Event-driven tracing (`TraceEventListener`, `TracedNodeAction`), `PostgresCheckpointStore`, 3-round pipeline (`InitialScreenStage`, `DeepAnalysisStage`, `FinalDecisionStage`), `RankDeltaExplainerService`, all 6 nodes, `MatchingGraphConfig`, and unit tests pass. |
 | **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ✅ **Complete** | REST/SSE `ChatController`, `TraceController`, `GlobalExceptionHandler`, `IntentRouterService`, `ChatSessionService`, `CliChatRunner` (`@Profile("cli")`), and unit tests pass. |
-| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ⚪ **Next** | Planned per [project-implementation-plan.md](project-implementation-plan.md). |
+| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ✅ **Complete** | 26-scenario `golden-eval-dataset.json`, `EvalMetricsCalculator`, `AgentEvalSuiteTest` (incl. 120-resume benchmark), `.github/workflows/ci-evals.yml`, and cleaned `TestcontainersConfiguration.java`. |
 
 ---
 
@@ -66,8 +66,9 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
 - **Enums:**
   - `Recommendation` (`HIRE`, `BORDERLINE`, `NO_HIRE`), `Round` (`ROUND_1`, `ROUND_2`, `ROUND_3`), `EventType` (`NODE_START`, `NODE_END`, `TOOL_CALL`, `ERROR`, `SECURITY_BLOCK`, `VERIFICATION`)
 
-### Known Cleanup Items (Phase 6)
-- `TestcontainersConfiguration.java` defines two `@ServiceConnection` `PostgreSQLContainer` beans (`pgvector/pgvector:pg16` and `postgres:latest`); remove the plain `postgres:latest` bean.
+### Final Submission Checklist
+- Record the 5–6 minute demo video covering Flows 1–5, persistent `GET /api/sessions/{id}/trace`, and the passing CI Golden Eval gate.
+- Set `OPENAI_API_KEY` (and `docker compose up -d`) for live end-to-end runs.
 
 ---
 
