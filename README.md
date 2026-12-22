@@ -45,8 +45,8 @@ stateDiagram-v2
 | **Phase 0** | Project Init, `pom.xml`, `compose.yaml`, Config | 🟡 **~90%** | `pom.xml` updated & verified (`./mvnw dependency:resolve` passes). `compose.yaml` (`pgvector/pgvector:pg16`) present. Remaining: configure `application.properties`/`application.yml` & remove duplicate `postgresContainer()` in `TestcontainersConfiguration.java`. |
 | **Phase 1** | Domain Records, JPA Entities, Repositories, `MatchingAgentState` | ✅ **Complete** | All 3 JPA `@Entity` classes, 7 domain `record`s, 3 `enum`s, `MatchingAgentState` (LangGraph4j `AgentState` + `appenderWithDuplicate`), 3 JPA repositories, and unit tests (`Phase1ModelSerializationTest`, `MatchingAgentStateTest`) pass (`./mvnw clean test`). |
 | **Phase 2** | Ingestion, Safe File Tools, Lucene BM25 + `pgvector` + RRF | ✅ **Complete** | `PathSandboxGuard`, `TikaResumeParser`, `MetaDataExtractor`, `ResumeSectionChunker`, `LuceneBm25Adapter`, `PgVectorAdapter`, `HybridSearchService` (RRF), `ResumeIngestionService`, domain ports & models, and unit tests all pass. |
-| **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ⚪ **Next (Scaffolded)** | Empty placeholder files created; implementation next. |
-| **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ⚪ **Scaffolded** | Empty placeholder node files created; implementation not started. |
+| **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ✅ **Complete** | `PromptInjectionSanitizer`, `GroundingVerifierService`, `FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `ComparisonResult`, `CandidateEvaluationRepository`, and unit tests all pass. |
+| **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ⚪ **Next (Scaffolded)** | Empty placeholder node files created; implementation next. |
 | **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ⚪ **Scaffolded** | Empty placeholder controller/service files created; implementation not started. |
 | **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ⚪ **Not Started** | Planned per [project-implementation-plan.md](project-implementation-plan.md). |
 
@@ -66,9 +66,9 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
 - **Enums:**
   - `Recommendation` (`HIRE`, `BORDERLINE`, `NO_HIRE`), `Round` (`ROUND_1`, `ROUND_2`, `ROUND_3`), `EventType` (`NODE_START`, `NODE_END`, `TOOL_CALL`, `ERROR`, `SECURITY_BLOCK`, `VERIFICATION`)
 
-### Known Cleanup Items (Before Phases 3–5)
+### Known Cleanup Items (Before Phases 4–5)
 - `TestcontainersConfiguration.java` defines two `@ServiceConnection` `PostgreSQLContainer` beans (`pgvector/pgvector:pg16` and `postgres:latest`); remove the plain `postgres:latest` bean.
-- Minor placeholder naming/package cleanups to do before writing Phase 3+: replace duplicate `cli/TraceController.java` with `CliChatRunner.java`, move `PromptInjectionSanitizer.java` to `infrastructure/security/`, and `GroundingVerifierService.java` to `agent/verification/`.
+- Replace duplicate `cli/TraceController.java` with `CliChatRunner.java` during Phase 5.
 
 ---
 
