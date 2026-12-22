@@ -47,8 +47,8 @@ stateDiagram-v2
 | **Phase 2** | Ingestion, Safe File Tools, Lucene BM25 + `pgvector` + RRF | ✅ **Complete** | `PathSandboxGuard`, `TikaResumeParser`, `MetaDataExtractor`, `ResumeSectionChunker`, `LuceneBm25Adapter`, `PgVectorAdapter`, `HybridSearchService` (RRF), `ResumeIngestionService`, domain ports & models, and unit tests all pass. |
 | **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ✅ **Complete** | `PromptInjectionSanitizer`, `GroundingVerifierService`, `FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `ComparisonResult`, `CandidateEvaluationRepository`, and unit tests all pass. |
 | **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ✅ **Complete** | Event-driven tracing (`TraceEventListener`, `TracedNodeAction`), `PostgresCheckpointStore`, 3-round pipeline (`InitialScreenStage`, `DeepAnalysisStage`, `FinalDecisionStage`), `RankDeltaExplainerService`, all 6 nodes, `MatchingGraphConfig`, and unit tests pass. |
-| **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ⚪ **Next** | Implementing REST/SSE endpoints, `IntentRouterService`, `ChatSessionService`, `TraceController`, and `CliChatRunner`. |
-| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ⚪ **Not Started** | Planned per [project-implementation-plan.md](project-implementation-plan.md). |
+| **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ✅ **Complete** | REST/SSE `ChatController`, `TraceController`, `GlobalExceptionHandler`, `IntentRouterService`, `ChatSessionService`, `CliChatRunner` (`@Profile("cli")`), and unit tests pass. |
+| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ⚪ **Next** | Planned per [project-implementation-plan.md](project-implementation-plan.md). |
 
 ---
 
@@ -66,9 +66,8 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
 - **Enums:**
   - `Recommendation` (`HIRE`, `BORDERLINE`, `NO_HIRE`), `Round` (`ROUND_1`, `ROUND_2`, `ROUND_3`), `EventType` (`NODE_START`, `NODE_END`, `TOOL_CALL`, `ERROR`, `SECURITY_BLOCK`, `VERIFICATION`)
 
-### Known Cleanup Items (Before Phases 4–5)
+### Known Cleanup Items (Phase 6)
 - `TestcontainersConfiguration.java` defines two `@ServiceConnection` `PostgreSQLContainer` beans (`pgvector/pgvector:pg16` and `postgres:latest`); remove the plain `postgres:latest` bean.
-- Replace duplicate `cli/TraceController.java` with `CliChatRunner.java` during Phase 5.
 
 ---
 
