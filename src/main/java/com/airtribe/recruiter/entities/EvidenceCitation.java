@@ -1,5 +1,7 @@
 package com.airtribe.recruiter.entities;
 
+import java.io.Serializable;
+
 public record EvidenceCitation(
     String resumeId,
     String chunkId,
@@ -7,5 +9,5 @@ public record EvidenceCitation(
     String candidateId,
     String exactQuote,
     boolean verified
-) {
+) implements Serializable {
 }

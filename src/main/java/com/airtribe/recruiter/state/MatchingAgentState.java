@@ -38,14 +38,14 @@ public class MatchingAgentState extends AgentState {
         // Overwrite channel — Counter (default to 0)
         Map.entry(ITERATION_COUNT, Channels.base(() -> 0)),
 
-        // Overwrite channels — Optional single objects (default to null)
-        Map.entry(SESSION_ID, Channels.base(() -> null)),
-        Map.entry(RAW_JD, Channels.base(() -> null)),
-        Map.entry(JOB_REQUIREMENTS, Channels.base(() -> null)),
-        Map.entry(PREVIOUS_RANK_SNAPSHOT, Channels.base(() -> null)),
-        Map.entry(CURRENT_RANK_SNAPSHOT, Channels.base(() -> null)),
-        Map.entry(MATCH_REPORT, Channels.base(() -> null)),
-        Map.entry(PENDING_USER_ACTION, Channels.base(() -> null))
+        // Overwrite channels — Optional single objects (bare: absent until set, avoids LangGraph4j null NPE)
+        Map.entry(SESSION_ID, Channels.bare()),
+        Map.entry(RAW_JD, Channels.bare()),
+        Map.entry(JOB_REQUIREMENTS, Channels.bare()),
+        Map.entry(PREVIOUS_RANK_SNAPSHOT, Channels.bare()),
+        Map.entry(CURRENT_RANK_SNAPSHOT, Channels.bare()),
+        Map.entry(MATCH_REPORT, Channels.bare()),
+        Map.entry(PENDING_USER_ACTION, Channels.bare())
     );
 
     public MatchingAgentState(Map<String, Object> initData) {
