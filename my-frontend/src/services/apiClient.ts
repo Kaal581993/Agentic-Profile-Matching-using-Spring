@@ -6,7 +6,15 @@ import {
   buildDemoComparison,
   explainPairwiseLocal,
 } from '../data/demoData'
-import type { ChatTurnResponse, EventType, ExecutionTrace, MatchReport, UserIntent } from '../types/api'
+import type {
+  CandidateSummary,
+  ChatTurnResponse,
+  EventType,
+  ExecutionTrace,
+  IngestionReport,
+  MatchReport,
+  UserIntent,
+} from '../types/api'
 
 const classifyLocalIntent = (message: string): UserIntent => {
   const lower = message.toLowerCase()
@@ -154,5 +162,140 @@ export const fetchSessionTraces = async (
   } catch {
     const filtered = eventType ? DEMO_TRACES.filter((t) => t.eventType === eventType) : DEMO_TRACES
     return { traces: filtered, live: false }
+  }
+}
+
+const ALLOWED_RESUME_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md']
+const KNOWN_DEMO_SKILLS = [
+  'react',
+  'typescript',
+  'javascript',
+  'java',
+  'spring boot',
+  'python',
+  'graphql',
+  'next.js',
+  'node.js',
+  'aws',
+  'docker',
+  'kubernetes',
+  'postgresql',
+  'redis',
+  'kafka',
+]
+
+const inferDemoSkills = (text: string): string[] => {
+  const lower = text.toLowerCase()
+  const matched = KNOWN_DEMO_SKILLS.filter((skill) => lower.includes(skill))
+  return matched.length > 0 ? matched : ['pending-parse']
+}
+
+const inferDemoYears = (text: string): number => {
+  const match = text.match(/(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/i)
+  return match ? Number(match[1]) : 0
+}
+
+const pseudoHash = (value: string): string => {
+  let hash = 2166136261
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return Math.abs(hash).toString(16).padStart(8, '0')
+}
+
+export const fetchResumes = async (): Promise<{ resumes: CandidateSummary[]; live: boolean }> => {
+  try {
+    const res = await fetch('/api/resumes')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const resumes = (await res.json()) as CandidateSummary[]
+    return { resumes, live: true }
+  } catch {
+    return { resumes: [], live: false }
+  }
+}
+
+export const uploadResumeFilesApi = async (
+  files: File[],
+): Promise<{ report: IngestionReport; added: CandidateSummary[]; live: boolean }> => {
+  try {
+    const formData = new FormData()
+    files.forEach((file) => formData.append('files', file))
+    const res = await fetch('/api/resumes/upload', {
+      method: 'POST',
+      body: formData,
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const report = (await res.json()) as IngestionReport
+    const refreshed = await fetchResumes()
+    return { report, added: refreshed.resumes, live: true }
+  } catch {
+    const added: CandidateSummary[] = []
+    const failedFiles: string[] = []
+    for (const file of files) {
+      const lower = file.name.toLowerCase()
+      const valid = ALLOWED_RESUME_EXTENSIONS.some((ext) => lower.endsWith(ext))
+      if (!valid || file.size === 0) {
+        failedFiles.push(file.name)
+        continue
+      }
+      const isText = lower.endsWith('.txt') || lower.endsWith('.md')
+      const text = isText ? await file.text() : ''
+      const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')
+      added.push({
+        id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: cleanName || file.name,
+        totalExperience: isText ? inferDemoYears(text) : 0,
+        skills: isText ? inferDemoSkills(text) : ['uploaded'],
+        rawTextHash: pseudoHash(`${file.name}:${file.size}:${text}`),
+        createdAt: new Date().toISOString(),
+      })
+    }
+    return {
+      live: false,
+      added,
+      report: {
+        ingestedCount: added.length,
+        skippedDuplicatesCount: 0,
+        failedCount: failedFiles.length,
+        failedFiles,
+      },
+    }
+  }
+}
+
+export const submitTextResumeApi = async (
+  name: string,
+  content: string,
+): Promise<{ report: IngestionReport; added: CandidateSummary[]; live: boolean }> => {
+  try {
+    const res = await fetch('/api/resumes/text', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, content }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const report = (await res.json()) as IngestionReport
+    const refreshed = await fetchResumes()
+    return { report, added: refreshed.resumes, live: true }
+  } catch {
+    const item: CandidateSummary = {
+      id: `demo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: name.trim(),
+      totalExperience: inferDemoYears(content),
+      skills: inferDemoSkills(content),
+      rawTextHash: pseudoHash(content.trim().toLowerCase()),
+      createdAt: new Date().toISOString(),
+    }
+    return {
+      live: false,
+      added: [item],
+      report: {
+        ingestedCount: 1,
+        skippedDuplicatesCount: 0,
+        failedCount: 0,
+        failedFiles: [],
+      },
+    }
   }
 }

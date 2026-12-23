@@ -8,6 +8,7 @@ import Navbar from './components/Navbar'
 import { SessionProvider } from './context/SessionContext'
 import CandidateDetailPage from './pages/CandidateDetailPage'
 import ComparePage from './pages/ComparePage'
+import ResumesPage from './pages/ResumesPage'
 import ScreeningPage from './pages/ScreeningPage'
 import TracesPage from './pages/TracesPage'
 
@@ -50,6 +51,12 @@ const candidateDetailRoute = createRoute({
   component: CandidateDetailPage,
 })
 
+const resumesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/resumes',
+  component: ResumesPage,
+})
+
 const tracesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/traces',
@@ -58,6 +65,7 @@ const tracesRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  resumesRoute,
   compareRoute,
   candidateDetailRoute,
   tracesRoute,

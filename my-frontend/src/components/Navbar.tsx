@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Activity, GitCompare, SearchCheck, Sparkles } from 'lucide-react'
+import { Activity, FilePlus2, GitCompare, SearchCheck, Sparkles } from 'lucide-react'
 import { useSession } from '../context/SessionContext'
 import ThemeToggle from './ThemeToggle'
 
@@ -22,6 +22,12 @@ const Navbar = () => {
               <Link to="/" className="nav-link" activeProps={{ 'aria-current': 'page' }} activeOptions={{ exact: true }}>
                 <SearchCheck size={16} aria-hidden="true" />
                 <span>Screening</span>
+              </Link>
+            </li>
+            <li>
+              <Link to="/resumes" className="nav-link" activeProps={{ 'aria-current': 'page' }}>
+                <FilePlus2 size={16} aria-hidden="true" />
+                <span>Resumes</span>
               </Link>
             </li>
             <li>
