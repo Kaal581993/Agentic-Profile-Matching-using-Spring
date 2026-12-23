@@ -96,26 +96,23 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 | `GET /api/resumes` | List indexed candidate summaries (`id`, `name`, `totalExperience`, `skills`, `rawTextHash`, `createdAt`) |
 
 ### Workflow Demo Video & Feature Screenshots
-- **Full Workflow Video:** [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) *(H.264 MP4, 1440×900 — Screening → Theme Toggle → Iterative Refinement Rank Delta → Side-by-Side Compare → Candidate Deep Dive → Traces & Security Filter)*
+- **Full Workflow Screen Recording:** [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) *(Live 30 fps H.264 MP4, 1440×900, 52 s, 2.22 MB — real Chromium screen capture via Xvfb + `ffmpeg x11grab`: Screening Workspace → Dark/Light Theme Toggle → Resume Upload & Live Typing on `/resumes` (`120 → 121` corpus) → Iterative Refinement Rank Delta → Side-by-Side Compare → Candidate Deep Dive → Traces & Security Filters)*
 
 | Screening Workspace (Dark) | Screening Workspace (Light) |
 | :---: | :---: |
 | ![Screening Workspace Dark](docs/screenshots/01-screening-workspace-dark.png) | ![Screening Workspace Light](docs/screenshots/02-screening-workspace-light.png) |
 
-| Iterative Refinement & Rank Delta | Side-by-Side Compare & Pairwise Math |
+| Resume Corpus Manager (`/resumes`) | Iterative Refinement & Rank Delta |
 | :---: | :---: |
-| ![Refinement Rank Delta](docs/screenshots/03-refinement-rank-delta.png) | ![Compare Side by Side](docs/screenshots/04-compare-side-by-side.png) |
+| ![Resume Corpus Manager](docs/screenshots/08-resumes-upload.png) | ![Refinement Rank Delta](docs/screenshots/03-refinement-rank-delta.png) |
 
-| Candidate Detail & Grounding Citations | Persistent Traces & 26 Golden Evals |
+| Side-by-Side Compare & Pairwise Math | Candidate Detail & Grounding Citations |
 | :---: | :---: |
-| ![Candidate Detail](docs/screenshots/05-candidate-detail.png) | ![Audit Traces and Evals](docs/screenshots/06-audit-traces-evals.png) |
+| ![Compare Side by Side](docs/screenshots/04-compare-side-by-side.png) | ![Candidate Detail](docs/screenshots/05-candidate-detail.png) |
 
-<details>
-<summary><strong>Mobile Responsive Compare Table (390×844 — <code>@container</code> stacked cards)</strong></summary>
-
-![Mobile Responsive Compare](docs/screenshots/07-mobile-responsive.png)
-
-</details>
+| Persistent Traces & 26 Golden Evals | Mobile Responsive Compare Table (390×844) |
+| :---: | :---: |
+| ![Audit Traces and Evals](docs/screenshots/06-audit-traces-evals.png) | ![Mobile Responsive Compare](docs/screenshots/07-mobile-responsive.png) |
 
 ### Measured Frontend Benchmark Results (`node my-frontend/scripts/benchmark.mjs`)
 | Metric | Result |
