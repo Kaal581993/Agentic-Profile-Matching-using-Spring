@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: Kaal581993.TalentMatchAI
+PackageVersion: 1.1.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: talentmatch-desktop.exe
+    PortableCommandAlias: talentmatch-desktop
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/download/v1.1.0/talentmatch-desktop-windows-x64.zip
+    InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS
+ManifestType: installer
+ManifestVersion: 1.6.0

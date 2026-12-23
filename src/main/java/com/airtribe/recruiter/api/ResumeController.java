@@ -6,6 +6,8 @@ import com.airtribe.recruiter.api.dto.ResumeDtos.TextResumeRequest;
 import com.airtribe.recruiter.domain.model.IngestionReport;
 import com.airtribe.recruiter.domain.port.ResumeParsingException;
 import com.airtribe.recruiter.entities.CandidateEntity;
+import com.airtribe.recruiter.exception.InvalidRequestException;
+import com.airtribe.recruiter.exception.ResumeStorageException;
 import com.airtribe.recruiter.infrastructure.security.PathSandboxGuard;
 import com.airtribe.recruiter.repository.CandidateRepository;
 import com.airtribe.recruiter.service.ResumeIngestionService;
@@ -67,7 +69,7 @@ public class ResumeController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public IngestionReport uploadResumes(@RequestParam("files") MultipartFile[] files) {
         if (files == null || files.length == 0) {
-            throw new IllegalArgumentException("At least one resume file is required.");
+            throw new InvalidRequestException("At least one resume file is required.");
         }
 
         int ingested = 0;
@@ -164,12 +166,12 @@ public class ResumeController {
             return new IngestionReport(0, 0, 1, List.of(fileName));
         } catch (IOException ex) {
             deleteQuietly(savedPath);
-            throw new RuntimeException("Failed to persist pasted resume: " + fileName, ex);
+            throw new ResumeStorageException("Failed to persist pasted resume: " + fileName, ex);
         }
     }
 
     @PostMapping("/ingest-dir")
-    public IngestionReport ingestDirectory(@RequestBody(required = false) IngestDirectoryRequest request) {
+    public IngestionReport ingestDirectory(@Valid @RequestBody(required = false) IngestDirectoryRequest request) {
         String dir = (request == null || request.directoryPath() == null || request.directoryPath().isBlank())
                 ? "."
                 : request.directoryPath().trim();

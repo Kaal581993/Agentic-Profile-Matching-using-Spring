@@ -1,7 +1,7 @@
 # Maintainer: Viral Prajapati <viral.prajapati@example.com>
 # Package for TalentMatch AI (resume-matching-agent-app) — Qt 6 / QML / CMake
 pkgname=talentmatch-desktop-git
-pkgver=1.0.0.r0.g0000000
+pkgver=1.1.0.r0.g0000000
 pkgrel=1
 pkgdesc="Cross-platform Qt 6 / QML desktop client for TalentMatch AI (resume-matching-agent-app)"
 arch=('x86_64')
@@ -26,7 +26,7 @@ sha256sums=('SKIP')
 pkgver() {
   cd "${srcdir}/${pkgname}"
   git describe --long --tags --abbrev=7 2>/dev/null | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g' ||
-  printf "1.0.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  printf "1.1.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
 }
 
 build() {
