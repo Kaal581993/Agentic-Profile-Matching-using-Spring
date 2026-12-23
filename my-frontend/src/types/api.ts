@@ -146,3 +146,19 @@ export interface GoldenEvalScenario {
   status: 'PASS'
   metric: string
 }
+
+export interface CandidateSummary {
+  id: string
+  name: string
+  totalExperience: number
+  skills: string[]
+  rawTextHash: string
+  createdAt: string
+}
+
+export interface IngestionReport {
+  ingestedCount: number
+  skippedDuplicatesCount: number
+  failedCount: number
+  failedFiles: string[]
+}

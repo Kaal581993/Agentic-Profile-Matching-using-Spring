@@ -1,8 +1,9 @@
 # Maintainer: Viral Prajapati <viral.prajapati@example.com>
+# Package for TalentMatch AI (resume-matching-agent-app) — Qt 6 / QML / CMake
 pkgname=talentmatch-desktop-git
 pkgver=1.0.0.r0.g0000000
 pkgrel=1
-pkgdesc="Cross-platform Qt 6 / QML desktop client for the TalentMatch AI Candidate Screening Agent"
+pkgdesc="Cross-platform Qt 6 / QML desktop client for TalentMatch AI (resume-matching-agent-app)"
 arch=('x86_64')
 url="https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring"
 license=('MIT')
@@ -17,8 +18,8 @@ makedepends=(
   'cmake'
   'gcc'
 )
-provides=('talentmatch-desktop')
-conflicts=('talentmatch-desktop' 'talentmatch-desktop-bin')
+provides=('talentmatch-desktop' 'resume-matching-agent-app')
+conflicts=('talentmatch-desktop' 'talentmatch-desktop-bin' 'resume-matching-agent-app')
 source=("${pkgname}::git+https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring.git")
 sha256sums=('SKIP')
 

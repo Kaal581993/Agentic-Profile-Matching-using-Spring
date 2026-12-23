@@ -80,11 +80,20 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 | Route | View | Assignment Flow Covered |
 | :--- | :--- | :--- |
 | `/` | Screening Workspace | **Flow 1** (3-round funnel) & **Flow 4** (iterative refinement + Rank Delta badges) |
+| `/resumes` | Resume Corpus Manager | Upload `.pdf` / `.docx` / `.txt` / `.md` resumes or paste raw text (SHA-256 deduplicated) |
 | `/compare` | Side-by-Side Comparison Matrix | **Flow 2** (comparison table) & **Flow 3** (deterministic pairwise Java math) |
 | `/candidates/$candidateId` | Candidate Deep Dive | **Flow 5** (`BORDERLINE` coaching, verified/unverified quote citations, 5 interview questions) |
 | `/traces` | Persistent Audit Traces & Golden Evals | Review Gap #2 (`execution_traces` stream) & Gap #4 (26/26 eval suite) |
 
 *(Connects automatically to Spring Boot on `http://localhost:8080/api/*` via Vite dev proxy, with clearly labeled **Demo Mode** fallback when the backend is offline.)*
+
+### Resume Ingestion REST Endpoints (`ResumeController`)
+| Method & Path | Purpose |
+| :--- | :--- |
+| `POST /api/resumes/upload` | Multipart upload of `.pdf`, `.docx`, `.txt`, `.md` files (sanitized basename, `PathSandboxGuard`, SHA-256 dedupe, returns `IngestionReport`) |
+| `POST /api/resumes/text` | Ingest raw pasted resume text (`{ name, content }`) as a sanitized `.txt` file |
+| `POST /api/resumes/ingest-dir` | Batch ingest resumes inside the sandboxed resumes directory |
+| `GET /api/resumes` | List indexed candidate summaries (`id`, `name`, `totalExperience`, `skills`, `rawTextHash`, `createdAt`) |
 
 ### Workflow Demo Video & Feature Screenshots
 - **Full Workflow Video:** [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) *(H.264 MP4, 1440×900 — Screening → Theme Toggle → Iterative Refinement Rank Delta → Side-by-Side Compare → Candidate Deep Dive → Traces & Security Filter)*
@@ -122,9 +131,9 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 
 ## Cross-Platform Desktop Client (`desktop-qml/` — Qt 6 / QML)
 
-A lightweight native **Qt 6 Quick / QML** desktop application sharing the same Spring Boot REST API (`/api/sessions`, `/api/sessions/{id}/trace`) with Demo Mode fallback.
+A lightweight native **Qt 6 Quick / QML** desktop application sharing the same Spring Boot REST API (`/api/sessions`, `/api/resumes/upload`, `/api/resumes/text`, `/api/sessions/{id}/trace`) with an **Add Resumes** tab (native `FileDialog` + paste-text form) and Demo Mode fallback.
 
-- **Local Linux Install (Verified):** Built natively with **Qt 6.12.1 + CMake** → **133 KB** executable installed at `~/.local/bin/talentmatch-desktop` with desktop launcher entry.
+- **Local Linux Install (Verified):** Built natively with **Qt 6.12.1 + CMake** → **203 KB** executable installed at `~/.local/bin/talentmatch-desktop` with desktop launcher entry.
 - **Prebuilt Binaries (Linux, Windows `.exe` + DLLs, macOS `.app`):** [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) automatically builds and uploads downloadable artifacts for all three operating systems (Qt `6.10.*` for macOS AGL compatibility + `windeployqt` on `windows-latest`).
 
 | OS | One-Command Build & Install Script | Output Location |
@@ -156,8 +165,8 @@ cd aur-repo && git add PKGBUILD .SRCINFO && git commit -m "Initial upload: talen
 | :--- | :--- | :--- |
 | **Backend Eval Suite** | 26-scenario Golden Evals (`./mvnw test`) | **26 / 26 PASS** (`Recall@10 = 1.0`, Grounding `100%`, Decision `100%`, Security `100%`) |
 | **Backend Retrieval** | 120-resume Round 1 Lucene BM25 funnel | **Top 10 in `< 500 ms`** |
-| **Backend Unit Suite** | All unit + workflow + eval tests | **61 / 61 PASS** (CI green on JDK 21) |
-| **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **133 KB** (`~/.local/bin/talentmatch-desktop`) |
+| **Backend Unit Suite** | All unit + workflow + eval tests | **70 / 70 PASS** (CI green on JDK 21) |
+| **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **203 KB** (`~/.local/bin/talentmatch-desktop`) |
 | **Desktop CI Matrix** | GitHub Actions `desktop-release.yml` (run `51255630976`) | **Linux ✅ · Windows `.exe` ✅ · macOS `.app` ✅** |
 
 ### Awesome-List Submission Template

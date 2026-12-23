@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowDownRight, ArrowUpRight, Send, Sparkles } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, FilePlus2, Send, Sparkles } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import Badge from '../components/Badge'
 import { useSession } from '../context/SessionContext'
@@ -69,8 +69,14 @@ const ScreeningPage = () => {
             evaluation → deterministic HIRE / BORDERLINE / NO_HIRE decisions.
           </p>
         </div>
-        <div role="status" aria-live="polite" className="mode-pill">
-          {statusMessage}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <Link to="/resumes" className="btn-secondary" style={{ textDecoration: 'none' }}>
+            <FilePlus2 size={15} aria-hidden="true" />
+            <span>Add Resumes</span>
+          </Link>
+          <div role="status" aria-live="polite" className="mode-pill">
+            {statusMessage}
+          </div>
         </div>
       </section>
 
