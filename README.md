@@ -124,15 +124,14 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 
 A lightweight native **Qt 6 Quick / QML** desktop application sharing the same Spring Boot REST API (`/api/sessions`, `/api/sessions/{id}/trace`) with Demo Mode fallback.
 
-- **Local Linux Verification:** Built natively with **Qt 6.12.1 + CMake** → **133 KB** executable (`talentmatch-desktop`).
-- **Windows (`.exe`), Linux & macOS (`.app`) CI Matrix:** [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) automatically builds and uploads platform artifacts (`windeployqt` DLL bundling on `windows-latest`).
+- **Local Linux Install (Verified):** Built natively with **Qt 6.12.1 + CMake** → **133 KB** executable installed at `~/.local/bin/talentmatch-desktop` with desktop launcher entry.
+- **Prebuilt Binaries (Linux, Windows `.exe` + DLLs, macOS `.app`):** [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) automatically builds and uploads downloadable artifacts for all three operating systems (Qt `6.10.*` for macOS AGL compatibility + `windeployqt` on `windows-latest`).
 
-```bash
-# Build native QML desktop binary locally
-cmake -S desktop-qml -B build-qml -DCMAKE_BUILD_TYPE=Release
-cmake --build build-qml --config Release
-./build-qml/talentmatch-desktop
-```
+| OS | One-Command Build & Install Script | Output Location |
+| :--- | :--- | :--- |
+| **Linux** | `./desktop-qml/install-linux.sh` | `~/.local/bin/talentmatch-desktop` + `.desktop` menu entry |
+| **Windows** | `powershell -ExecutionPolicy Bypass -File .\desktop-qml\install-windows.ps1` | `%LOCALAPPDATA%\Programs\TalentMatchAI\talentmatch-desktop.exe` + Desktop shortcut |
+| **macOS** | `./desktop-qml/install-macos.sh` | `/Applications/TalentMatch AI.app` |
 
 ---
 
