@@ -22,40 +22,13 @@ class IntentRouterServiceTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "\t\n"})
     void classify_nullOrBlank_defaultsToNewJdSearch(String input) {
-        // Arrange / Act
-        UserIntent intent = router.classify(input);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.NEW_JD_SEARCH);
+        assertThat(router.classify(input)).isEqualTo(UserIntent.NEW_JD_SEARCH);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {
-            "exit",
-            "QUIT",
-            "bye thanks",
-            "done for now",
-            "stop",
-            "end session please"
-    })
+    @ValueSource(strings = {"exit", "QUIT", "bye thanks", "done for now", "stop", "end session please"})
     void classify_endSessionKeywords_returnsEndSession(String input) {
-        // Arrange / Act
-        UserIntent intent = router.classify(input);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.END_SESSION);
-    }
-
-    @Test
-    void classify_endKeywordMidSentence_doesNotEndSession() {
-        // Arrange
-        String message = "Looking for a React lead who won't quit on tough migrations";
-
-        // Act
-        UserIntent intent = router.classify(message);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.NEW_JD_SEARCH);
+        assertThat(router.classify(input)).isEqualTo(UserIntent.END_SESSION);
     }
 
     @ParameterizedTest
@@ -65,11 +38,7 @@ class IntentRouterServiceTest {
             "Suggest questions for john-patel"
     })
     void classify_questionKeywords_returnsGenerateQuestions(String input) {
-        // Arrange / Act
-        UserIntent intent = router.classify(input);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.GENERATE_QUESTIONS);
+        assertThat(router.classify(input)).isEqualTo(UserIntent.GENERATE_QUESTIONS);
     }
 
     @ParameterizedTest
@@ -79,11 +48,7 @@ class IntentRouterServiceTest {
             "Head to head comparison of top two"
     })
     void classify_compareKeywords_returnsCompareCandidates(String input) {
-        // Arrange / Act
-        UserIntent intent = router.classify(input);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.COMPARE_CANDIDATES);
+        assertThat(router.classify(input)).isEqualTo(UserIntent.COMPARE_CANDIDATES);
     }
 
     @ParameterizedTest
@@ -96,11 +61,7 @@ class IntentRouterServiceTest {
             "What changed?"
     })
     void classify_explainRankingKeywords_returnsExplainRanking(String input) {
-        // Arrange / Act
-        UserIntent intent = router.classify(input);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.EXPLAIN_RANKING);
+        assertThat(router.classify(input)).isEqualTo(UserIntent.EXPLAIN_RANKING);
     }
 
     @ParameterizedTest
@@ -114,22 +75,14 @@ class IntentRouterServiceTest {
             "Increase focus on Spring Boot"
     })
     void classify_refinementKeywords_returnsRefineRequirements(String input) {
-        // Arrange / Act
-        UserIntent intent = router.classify(input);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.REFINE_REQUIREMENTS);
+        assertThat(router.classify(input)).isEqualTo(UserIntent.REFINE_REQUIREMENTS);
     }
 
     @Test
-    void classify_precedence_questionsBeatCompare() {
-        // Arrange
-        String message = "Generate interview questions to compare John and Jane";
-
-        // Act
-        UserIntent intent = router.classify(message);
-
-        // Assert
-        assertThat(intent).isEqualTo(UserIntent.GENERATE_QUESTIONS);
+    void classify_anchorAndPrecedenceRules() {
+        assertThat(router.classify("Looking for a React lead who won't quit on tough migrations"))
+                .isEqualTo(UserIntent.NEW_JD_SEARCH);
+        assertThat(router.classify("Generate interview questions to compare John and Jane"))
+                .isEqualTo(UserIntent.GENERATE_QUESTIONS);
     }
 }

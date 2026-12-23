@@ -37,20 +37,12 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ResumeIngestionServiceTest {
 
-    @TempDir
-    Path tempDir;
+    @TempDir Path tempDir;
 
-    @Mock
-    private DocumentParserPort parser;
-
-    @Mock
-    private CandidateRepository candidateRepository;
-
-    @Mock
-    private KeywordIndexPort keywordIndex;
-
-    @Mock
-    private ResumeVectorPort vectorIndex;
+    @Mock private DocumentParserPort parser;
+    @Mock private CandidateRepository candidateRepository;
+    @Mock private KeywordIndexPort keywordIndex;
+    @Mock private ResumeVectorPort vectorIndex;
 
     private ResumeIngestionService service;
 
@@ -68,75 +60,54 @@ class ResumeIngestionServiceTest {
     }
 
     @Test
-    void ingestFile_validResume_persistsCandidateExtractsSkillsAndIndexesBothStores() throws Exception {
+    void ingestFile_validResume_persistsMetadataSkillsAndIndexesBothStores() throws Exception {
         // Arrange
-        Path resume = tempDir.resolve("priya_sharma.pdf");
         String text = "Summary\n5.5 years experience in React.js, Spring Boot, C++, C#, Node.js, and AWS.";
-        Files.writeString(resume, text);
-
-        when(parser.parse(resume.toRealPath()))
-                .thenReturn(new ParsedResume(resume.toString(), text, Map.of("author", "Priya Sharma")));
+        stubParsed(writeResume("priya_sharma.pdf", text), text, Map.of("author", "Priya Sharma"));
         when(candidateRepository.existsByRawTextHash(any())).thenReturn(false);
-        when(candidateRepository.save(any(CandidateEntity.class))).thenAnswer(inv -> {
-            CandidateEntity c = inv.getArgument(0);
-            c.setId("cand-priya-1");
-            return c;
-        });
-        ArgumentCaptor<CandidateEntity> savedCaptor = ArgumentCaptor.forClass(CandidateEntity.class);
+        stubSaveAssigningId("cand-priya-1");
+        ArgumentCaptor<CandidateEntity> saved = ArgumentCaptor.forClass(CandidateEntity.class);
 
         // Act
         boolean ingested = service.ingestFile("priya_sharma.pdf");
 
         // Assert
         assertThat(ingested).isTrue();
-        verify(candidateRepository).save(savedCaptor.capture());
-        CandidateEntity saved = savedCaptor.getValue();
-        assertThat(saved.getName()).isEqualTo("Priya Sharma");
-        assertThat(saved.getTotalExperience()).isEqualTo(5.5);
-        assertThat(saved.getSkills()).contains("react", "c++", "c#", "nodejs", "aws");
-        assertThat(saved.getRawTextHash()).hasSize(64);
+        verify(candidateRepository).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("Priya Sharma");
+        assertThat(saved.getValue().getTotalExperience()).isEqualTo(5.5);
+        assertThat(saved.getValue().getSkills()).contains("react", "c++", "c#", "nodejs", "aws");
+        assertThat(saved.getValue().getRawTextHash()).hasSize(64);
         verify(keywordIndex, atLeastOnce()).indexChunk(any());
         verify(vectorIndex, times(1)).indexChunks(anyList());
     }
 
     @Test
-    void ingestFile_noAuthorMetadata_fallsBackToFilenameWithoutExtension() throws Exception {
+    void ingestFile_missingAuthorMetadata_fallsBackToFilename() throws Exception {
         // Arrange
-        Path resume = tempDir.resolve("alex-dev.txt");
-        Files.writeString(resume, "4 years Java and PostgreSQL");
-
-        when(parser.parse(resume.toRealPath()))
-                .thenReturn(new ParsedResume(resume.toString(), "4 years Java and PostgreSQL", Map.of()));
+        String text = "4 years Java and PostgreSQL";
+        stubParsed(writeResume("alex-dev.txt", text), text, Map.of());
         when(candidateRepository.existsByRawTextHash(any())).thenReturn(false);
-        when(candidateRepository.save(any(CandidateEntity.class))).thenAnswer(inv -> {
-            CandidateEntity c = inv.getArgument(0);
-            c.setId("cand-alex-1");
-            return c;
-        });
-        ArgumentCaptor<CandidateEntity> savedCaptor = ArgumentCaptor.forClass(CandidateEntity.class);
+        stubSaveAssigningId("cand-alex-1");
+        ArgumentCaptor<CandidateEntity> saved = ArgumentCaptor.forClass(CandidateEntity.class);
 
         // Act
         boolean ingested = service.ingestFile("alex-dev.txt");
 
         // Assert
         assertThat(ingested).isTrue();
-        verify(candidateRepository).save(savedCaptor.capture());
-        assertThat(savedCaptor.getValue().getName()).isEqualTo("alex-dev");
+        verify(candidateRepository).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("alex-dev");
     }
 
     @Test
-    void ingestFile_duplicateContentHash_skipsPersistenceAndIndexing() throws Exception {
+    void ingestFile_duplicateHash_skipsPersistenceAndIndexing() throws Exception {
         // Arrange
-        Path resume = tempDir.resolve("alice_v2.txt");
-        Files.writeString(resume, "Alice\n5 years experience");
-        when(parser.parse(any())).thenReturn(new ParsedResume(resume.toString(), "Alice\n5 years experience", Map.of()));
+        stubParsed(writeResume("alice_v2.txt", "Alice\n5 years"), "Alice\n5 years", Map.of());
         when(candidateRepository.existsByRawTextHash(any())).thenReturn(true);
 
-        // Act
-        boolean ingested = service.ingestFile("alice_v2.txt");
-
-        // Assert
-        assertThat(ingested).isFalse();
+        // Act / Assert
+        assertThat(service.ingestFile("alice_v2.txt")).isFalse();
         verify(candidateRepository, never()).save(any());
         verify(keywordIndex, never()).indexChunk(any());
         verify(vectorIndex, never()).indexChunks(anyList());
@@ -145,9 +116,8 @@ class ResumeIngestionServiceTest {
     @Test
     void ingestFile_corruptDocument_propagatesParsingExceptionWithoutSaving() throws Exception {
         // Arrange
-        Path bad = tempDir.resolve("broken.pdf");
-        Files.writeString(bad, "not a pdf");
-        when(parser.parse(bad.toRealPath())).thenThrow(new ResumeParsingException("Corrupt PDF"));
+        Path bad = writeResume("broken.pdf", "not a pdf");
+        when(parser.parse(bad)).thenThrow(new ResumeParsingException("Corrupt PDF"));
 
         // Act / Assert
         assertThatThrownBy(() -> service.ingestFile("broken.pdf"))
@@ -159,38 +129,24 @@ class ResumeIngestionServiceTest {
     }
 
     @Test
-    void ingestFile_pathTraversalOutsideSandbox_throwsSecurityException() {
-        // Arrange / Act / Assert
-        assertThatThrownBy(() -> service.ingestFile("../../etc/passwd"))
-                .isInstanceOf(SecurityException.class);
+    void ingestFile_pathTraversal_throwsSecurityException() {
+        // Act / Assert
+        assertThatThrownBy(() -> service.ingestFile("../../etc/passwd")).isInstanceOf(SecurityException.class);
         verify(candidateRepository, never()).save(any());
     }
 
     @Test
     void ingestDirectory_mixedBatch_countsIngestedDuplicatesAndFailures() throws Exception {
         // Arrange
-        Path good = tempDir.resolve("1-good.txt");
-        Path duplicate = tempDir.resolve("2-dup.txt");
-        Path corrupt = tempDir.resolve("3-corrupt.pdf");
-        Files.writeString(good, "Summary\nJava Spring developer with 4 years experience");
-        Files.writeString(duplicate, "Summary\nAlready indexed resume");
-        Files.writeString(corrupt, "broken");
+        String goodText = "Summary\nJava Spring developer with 4 years experience";
+        String dupText = "Summary\nAlready indexed resume";
+        stubParsed(writeResume("1-good.txt", goodText), goodText, Map.of());
+        stubParsed(writeResume("2-dup.txt", dupText), dupText, Map.of());
+        when(parser.parse(writeResume("3-corrupt.pdf", "broken"))).thenThrow(new ResumeParsingException("Corrupt PDF"));
 
-        when(parser.parse(good.toRealPath()))
-                .thenReturn(new ParsedResume(good.toString(), "Summary\nJava Spring developer with 4 years experience", Map.of()));
-        when(parser.parse(duplicate.toRealPath()))
-                .thenReturn(new ParsedResume(duplicate.toString(), "Summary\nAlready indexed resume", Map.of()));
-        when(parser.parse(corrupt.toRealPath()))
-                .thenThrow(new ResumeParsingException("Corrupt PDF"));
-
-        String dupHash = new MetaDataExtractor().computeSha256("Summary\nAlready indexed resume");
         when(candidateRepository.existsByRawTextHash(any())).thenReturn(false);
-        when(candidateRepository.existsByRawTextHash(dupHash)).thenReturn(true);
-        when(candidateRepository.save(any(CandidateEntity.class))).thenAnswer(inv -> {
-            CandidateEntity c = inv.getArgument(0);
-            c.setId("cand-uuid-1");
-            return c;
-        });
+        when(candidateRepository.existsByRawTextHash(new MetaDataExtractor().computeSha256(dupText))).thenReturn(true);
+        stubSaveAssigningId("cand-uuid-1");
 
         // Act
         IngestionReport report = service.ingestDirectory(".");
@@ -206,21 +162,38 @@ class ResumeIngestionServiceTest {
 
     @Test
     void ingestDirectory_emptyFolder_returnsZeroCounts() {
-        // Arrange / Act
+        // Act
         IngestionReport report = service.ingestDirectory(".");
 
         // Assert
-        assertThat(report.ingestedCount()).isZero();
-        assertThat(report.skippedDuplicatesCount()).isZero();
-        assertThat(report.failedCount()).isZero();
-        assertThat(report.failedFiles()).isEmpty();
+        assertThat(report).isEqualTo(new IngestionReport(0, 0, 0, java.util.List.of()));
     }
 
     @Test
-    void ingestDirectory_nonExistentFolder_throwsResumeStorageException() {
-        // Arrange / Act / Assert
+    void ingestDirectory_missingFolder_throwsResumeStorageException() {
+        // Act / Assert
         assertThatThrownBy(() -> service.ingestDirectory("missing-subfolder"))
                 .isInstanceOf(ResumeStorageException.class)
                 .hasMessageContaining("Failed to list directory");
+    }
+
+    // ---- compact test fixtures ----
+
+    private Path writeResume(String name, String content) throws Exception {
+        Path file = tempDir.resolve(name);
+        Files.writeString(file, content);
+        return file.toRealPath();
+    }
+
+    private void stubParsed(Path file, String text, Map<String, String> meta) {
+        when(parser.parse(file)).thenReturn(new ParsedResume(file.toString(), text, meta));
+    }
+
+    private void stubSaveAssigningId(String id) {
+        when(candidateRepository.save(any(CandidateEntity.class))).thenAnswer(inv -> {
+            CandidateEntity c = inv.getArgument(0);
+            c.setId(id);
+            return c;
+        });
     }
 }

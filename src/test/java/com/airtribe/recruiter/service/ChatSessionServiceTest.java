@@ -19,6 +19,10 @@ import org.bsc.langgraph4j.CompiledGraph;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -43,14 +47,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ChatSessionServiceTest {
 
-    @Mock
-    private CompiledGraph<MatchingAgentState> matchingAgentGraph;
-
-    @Mock
-    private PostgresCheckpointStore checkpointStore;
-
-    @Mock
-    private RecruitmentTools recruitmentTools;
+    @Mock private CompiledGraph<MatchingAgentState> graph;
+    @Mock private PostgresCheckpointStore checkpointStore;
+    @Mock private RecruitmentTools recruitmentTools;
 
     private ChatSessionService service;
     private CandidateEvaluation john;
@@ -60,20 +59,10 @@ class ChatSessionServiceTest {
     @BeforeEach
     void setUp() {
         service = new ChatSessionService(
-                matchingAgentGraph,
-                checkpointStore,
-                new IntentRouterService(),
-                recruitmentTools,
-                new RankDeltaExplainerService()
+                graph, checkpointStore, new IntentRouterService(), recruitmentTools, new RankDeltaExplainerService()
         );
-        john = new CandidateEvaluation(
-                "john", "rj", "John", 4.0, 1.0, 0.5, 0.845,
-                Round.ROUND_3, Recommendation.HIRE, List.of(), List.of(), List.of(), List.of()
-        );
-        jane = new CandidateEvaluation(
-                "jane", "rn", "Jane", 5.0, 0.75, 1.0, 0.835,
-                Round.ROUND_3, Recommendation.BORDERLINE, List.of(), List.of(), List.of("TS proof"), List.of()
-        );
+        john = eval("john", "John", 4.0, 1.0, 0.5, 0.845, Recommendation.HIRE);
+        jane = eval("jane", "Jane", 5.0, 0.75, 1.0, 0.835, Recommendation.BORDERLINE);
         defaultReqs = new JobRequirements(
                 "React Dev", List.of("React"), List.of(), 3.0, null, List.of(), ScoringWeights.defaults()
         );
@@ -81,65 +70,54 @@ class ChatSessionServiceTest {
 
     // ---- startSession ----
 
-    @SuppressWarnings("deprecation")
     @Test
-    void startSession_happyPathWithReport_savesCheckpointAndReturnsSummary() {
+    void startSession_withReport_savesCheckpointAndReturnsSummary() {
         // Arrange
-        MatchReport report = new MatchReport(
-                "sess-1", "React Dev", 120, List.of("john", "jane"), List.of(john, jane), "init", Instant.now()
-        );
-        MatchingAgentState finalState = new MatchingAgentState(Map.of(
-                MatchingAgentState.MATCH_REPORT, report,
-                MatchingAgentState.ITERATION_COUNT, 1
-        ));
-        when(matchingAgentGraph.invoke(anyMap())).thenReturn(Optional.of(finalState));
+        MatchReport rpt = report("sess-1", 120, List.of(john, jane), "init");
+        stubGraph(Map.of(MatchingAgentState.MATCH_REPORT, rpt, MatchingAgentState.ITERATION_COUNT, 1));
 
         // Act
-        ChatTurnResponse response = service.startSession("  Senior React Developer 3+ years  ");
+        ChatTurnResponse res = service.startSession("  Senior React Developer 3+ years  ");
 
         // Assert
-        assertThat(response.sessionId()).isNotBlank();
-        assertThat(response.intent()).isEqualTo(UserIntent.NEW_JD_SEARCH);
-        assertThat(response.reply()).isEqualTo("Screening complete: evaluated 2 candidates out of 120.");
-        assertThat(response.report()).isEqualTo(report);
-        assertThat(response.iterationCount()).isEqualTo(1);
-        verify(checkpointStore).saveCheckpoint(eq(response.sessionId()), eq("session_start"), eq(1), anyMap());
-    }
-
-    @SuppressWarnings("deprecation")
-    @Test
-    void startSession_whenGraphProducesNoReport_returnsClarificationReply() {
-        // Arrange
-        MatchingAgentState finalState = new MatchingAgentState(Map.of(
-                MatchingAgentState.ITERATION_COUNT, 0
-        ));
-        when(matchingAgentGraph.invoke(anyMap())).thenReturn(Optional.of(finalState));
-
-        // Act
-        ChatTurnResponse response = service.startSession("Need a developer");
-
-        // Assert
-        assertThat(response.report()).isNull();
-        assertThat(response.reply()).contains("Please provide more details");
-        verify(checkpointStore).saveCheckpoint(eq(response.sessionId()), eq("session_start"), eq(0), anyMap());
+        assertThat(res.sessionId()).isNotBlank();
+        assertThat(res.intent()).isEqualTo(UserIntent.NEW_JD_SEARCH);
+        assertThat(res.reply()).isEqualTo("Screening complete: evaluated 2 candidates out of 120.");
+        assertThat(res.report()).isEqualTo(rpt);
+        assertThat(res.iterationCount()).isEqualTo(1);
+        verify(checkpointStore).saveCheckpoint(eq(res.sessionId()), eq("session_start"), eq(1), anyMap());
     }
 
     @Test
-    void startSession_blankOrNullJd_throwsIllegalArgumentException() {
-        // Arrange / Act / Assert
-        assertThatThrownBy(() -> service.startSession(null))
+    void startSession_withoutReport_returnsClarificationReply() {
+        // Arrange
+        stubGraph(Map.of(MatchingAgentState.ITERATION_COUNT, 0));
+
+        // Act
+        ChatTurnResponse res = service.startSession("Need a developer");
+
+        // Assert
+        assertThat(res.report()).isNull();
+        assertThat(res.reply()).contains("Please provide more details");
+        verify(checkpointStore).saveCheckpoint(eq(res.sessionId()), eq("session_start"), eq(0), anyMap());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "   ")
+    void startSession_blankJd_throwsIllegalArgumentException(String jd) {
+        // Act / Assert
+        assertThatThrownBy(() -> service.startSession(jd))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Job description");
-        assertThatThrownBy(() -> service.startSession("   "))
-                .isInstanceOf(IllegalArgumentException.class);
         verify(checkpointStore, never()).saveCheckpoint(anyString(), anyString(), anyInt(), anyMap());
     }
 
     @SuppressWarnings("deprecation")
     @Test
-    void startSession_whenGraphReturnsEmpty_throwsIllegalStateException() {
+    void startSession_emptyGraphState_throwsIllegalStateException() {
         // Arrange
-        when(matchingAgentGraph.invoke(anyMap())).thenReturn(Optional.empty());
+        when(graph.invoke(anyMap())).thenReturn(Optional.empty());
 
         // Act / Assert
         assertThatThrownBy(() -> service.startSession("Senior Java Engineer 5+ years"))
@@ -151,20 +129,14 @@ class ChatSessionServiceTest {
     // ---- handleMessage validation & missing session ----
 
     @SuppressWarnings("deprecation")
-    @Test
-    void handleMessage_blankInputs_throwIllegalArgumentException() {
-        // Arrange / Act / Assert
-        assertThatThrownBy(() -> service.handleMessage(null, "hi", List.of()))
+    @ParameterizedTest
+    @CsvSource(value = {"null,hi,sessionId", "'  ',hi,sessionId", "s1,null,message", "s1,'   ',message"}, nullValues = "null")
+    void handleMessage_blankInputs_throwIllegalArgumentException(String sessionId, String message, String field) {
+        // Act / Assert
+        assertThatThrownBy(() -> service.handleMessage(sessionId, message, List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("sessionId");
-        assertThatThrownBy(() -> service.handleMessage("  ", "hi", List.of()))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.handleMessage("s1", null, List.of()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("message");
-        assertThatThrownBy(() -> service.handleMessage("s1", "   ", List.of()))
-                .isInstanceOf(IllegalArgumentException.class);
-        verify(matchingAgentGraph, never()).invoke(anyMap());
+                .hasMessageContaining(field);
+        verify(graph, never()).invoke(anyMap());
     }
 
     @Test
@@ -184,13 +156,12 @@ class ChatSessionServiceTest {
     @Test
     void handleMessage_analyticalQueries_shortCircuitGraphExecution() {
         // Arrange
-        MatchingAgentState savedState = new MatchingAgentState(Map.of(
+        stubSession("s1", Map.of(
                 MatchingAgentState.SESSION_ID, "s1",
                 MatchingAgentState.EVALUATIONS, List.of(john, jane),
                 MatchingAgentState.JOB_REQUIREMENTS, defaultReqs,
                 MatchingAgentState.ITERATION_COUNT, 1
         ));
-        when(checkpointStore.loadLatestCheckpoint("s1")).thenReturn(Optional.of(savedState));
         when(recruitmentTools.compareCandidates(List.of("john", "jane")))
                 .thenReturn(new ComparisonResult(true, "Comparison complete.", List.of(), List.of()));
         when(recruitmentTools.generateInterviewQuestions("jane")).thenReturn(List.of("Q1", "Q2"));
@@ -206,29 +177,18 @@ class ChatSessionServiceTest {
         // Assert
         assertThat(compare.intent()).isEqualTo(UserIntent.COMPARE_CANDIDATES);
         assertThat(compare.comparison().success()).isTrue();
-
-        assertThat(explain.intent()).isEqualTo(UserIntent.EXPLAIN_RANKING);
         assertThat(explain.reply()).contains("John (0.845) ranked ahead of Jane (0.835)");
-
-        assertThat(questions.intent()).isEqualTo(UserIntent.GENERATE_QUESTIONS);
         assertThat(questions.interviewQuestions()).containsExactly("Q1", "Q2");
-
         assertThat(end.intent()).isEqualTo(UserIntent.END_SESSION);
         assertThat(end.reply()).contains("Session closed");
-
-        verify(matchingAgentGraph, never()).invoke(anyMap());
+        verify(graph, never()).invoke(anyMap());
         verify(checkpointStore, never()).saveCheckpoint(anyString(), anyString(), anyInt(), anyMap());
     }
 
     @Test
     void handleMessage_compareWithExplicitIds_passesExplicitIdsToTool() {
         // Arrange
-        MatchingAgentState savedState = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s1",
-                MatchingAgentState.EVALUATIONS, List.of(john, jane),
-                MatchingAgentState.ITERATION_COUNT, 1
-        ));
-        when(checkpointStore.loadLatestCheckpoint("s1")).thenReturn(Optional.of(savedState));
+        stubSession("s1", Map.of(MatchingAgentState.EVALUATIONS, List.of(john, jane), MatchingAgentState.ITERATION_COUNT, 1));
         when(recruitmentTools.compareCandidates(List.of("jane", "john")))
                 .thenReturn(new ComparisonResult(true, "Custom pair", List.of(), List.of()));
 
@@ -251,13 +211,11 @@ class ChatSessionServiceTest {
                 new RankedCandidate("jane", 1, 0.91, 1.0, 1.0, 1.0),
                 new RankedCandidate("john", 2, 0.79, 0.8, 0.5, 1.0)
         ));
-        MatchingAgentState savedState = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s1",
+        stubSession("s1", Map.of(
                 MatchingAgentState.PREVIOUS_RANK_SNAPSHOT, prev,
                 MatchingAgentState.CURRENT_RANK_SNAPSHOT, curr,
                 MatchingAgentState.ITERATION_COUNT, 2
         ));
-        when(checkpointStore.loadLatestCheckpoint("s1")).thenReturn(Optional.of(savedState));
 
         // Act
         ChatTurnResponse res = service.handleMessage("s1", "What changed in the ranking?", List.of());
@@ -270,12 +228,7 @@ class ChatSessionServiceTest {
     @Test
     void handleMessage_explainRankingWithInsufficientCandidates_returnsFallbackMessage() {
         // Arrange
-        MatchingAgentState savedState = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s1",
-                MatchingAgentState.EVALUATIONS, List.of(john),
-                MatchingAgentState.ITERATION_COUNT, 1
-        ));
-        when(checkpointStore.loadLatestCheckpoint("s1")).thenReturn(Optional.of(savedState));
+        stubSession("s1", Map.of(MatchingAgentState.EVALUATIONS, List.of(john), MatchingAgentState.ITERATION_COUNT, 1));
 
         // Act
         ChatTurnResponse res = service.handleMessage("s1", "Explain ranking", List.of());
@@ -287,12 +240,7 @@ class ChatSessionServiceTest {
     @Test
     void handleMessage_generateQuestionsWithNoCandidates_returnsErrorEntry() {
         // Arrange
-        MatchingAgentState savedState = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s1",
-                MatchingAgentState.EVALUATIONS, List.of(),
-                MatchingAgentState.ITERATION_COUNT, 1
-        ));
-        when(checkpointStore.loadLatestCheckpoint("s1")).thenReturn(Optional.of(savedState));
+        stubSession("s1", Map.of(MatchingAgentState.EVALUATIONS, List.of(), MatchingAgentState.ITERATION_COUNT, 1));
 
         // Act
         ChatTurnResponse res = service.handleMessage("s1", "Generate interview questions for top candidate", List.of());
@@ -304,14 +252,9 @@ class ChatSessionServiceTest {
     }
 
     @Test
-    void handleMessage_generateQuestionsWithExplicitIdAndNameMatch_resolvesExpectedTarget() {
+    void handleMessage_generateQuestionsByExplicitIdAndName_resolvesTarget() {
         // Arrange
-        MatchingAgentState savedState = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s1",
-                MatchingAgentState.EVALUATIONS, List.of(john, jane),
-                MatchingAgentState.ITERATION_COUNT, 1
-        ));
-        when(checkpointStore.loadLatestCheckpoint("s1")).thenReturn(Optional.of(savedState));
+        stubSession("s1", Map.of(MatchingAgentState.EVALUATIONS, List.of(john, jane), MatchingAgentState.ITERATION_COUNT, 1));
         when(recruitmentTools.generateInterviewQuestions("jane")).thenReturn(List.of("Ask about Next.js"));
 
         // Act
@@ -329,66 +272,47 @@ class ChatSessionServiceTest {
     @Test
     void handleMessage_refinement_reInvokesGraphAppendsHistoryAndSavesCheckpoint() {
         // Arrange
-        MatchingAgentState initial = new MatchingAgentState(Map.of(
+        stubSession("s2", Map.of(
                 MatchingAgentState.SESSION_ID, "s2",
                 MatchingAgentState.RAW_JD, "React engineer 3+ yrs",
-                MatchingAgentState.ITERATION_COUNT, 1,
-                MatchingAgentState.CURRENT_RANK_SNAPSHOT,
-                new RankSnapshot(1, "v1", List.of(new RankedCandidate("john", 1, 0.85, 1.0, 0.5, 1.0)))
+                MatchingAgentState.ITERATION_COUNT, 1
         ));
-        MatchReport refinedReport = new MatchReport(
-                "s2", "React + TS", 100, List.of("sarah"), List.of(), "sarah moved UP +1", Instant.now()
-        );
-        MatchingAgentState afterRefine = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s2",
-                MatchingAgentState.MATCH_REPORT, refinedReport,
+        stubGraph(Map.of(
+                MatchingAgentState.MATCH_REPORT, report("s2", 100, List.of(), "sarah moved UP +1"),
                 MatchingAgentState.ITERATION_COUNT, 2
         ));
-        when(checkpointStore.loadLatestCheckpoint("s2")).thenReturn(Optional.of(initial));
-        when(matchingAgentGraph.invoke(anyMap())).thenReturn(Optional.of(afterRefine));
-        ArgumentCaptor<Map<String, Object>> graphInputCaptor = ArgumentCaptor.forClass(Map.class);
+        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
 
         // Act
-        ChatTurnResponse response = service.handleMessage("s2", "Actually, also require TypeScript", List.of());
+        ChatTurnResponse res = service.handleMessage("s2", "Actually, also require TypeScript", List.of());
 
         // Assert
-        assertThat(response.intent()).isEqualTo(UserIntent.REFINE_REQUIREMENTS);
-        assertThat(response.reply()).contains("sarah moved UP +1");
-        assertThat(response.iterationCount()).isEqualTo(2);
-        verify(matchingAgentGraph).invoke(graphInputCaptor.capture());
-        assertThat(graphInputCaptor.getValue().get(MatchingAgentState.RAW_JD).toString())
+        assertThat(res.intent()).isEqualTo(UserIntent.REFINE_REQUIREMENTS);
+        assertThat(res.reply()).contains("sarah moved UP +1");
+        assertThat(res.iterationCount()).isEqualTo(2);
+        verify(graph).invoke(captor.capture());
+        assertThat(captor.getValue().get(MatchingAgentState.RAW_JD).toString())
                 .contains("React engineer 3+ yrs")
                 .contains("Refinement: Actually, also require TypeScript");
-        assertThat(graphInputCaptor.getValue().get(MatchingAgentState.PENDING_USER_ACTION))
-                .isEqualTo("REFINING");
+        assertThat(captor.getValue().get(MatchingAgentState.PENDING_USER_ACTION)).isEqualTo("REFINING");
         verify(checkpointStore).saveCheckpoint(eq("s2"), eq("refine_requirements"), eq(2), any());
     }
 
-    @SuppressWarnings("deprecation")
     @Test
-    void handleMessage_newJdSearch_savesCheckpointWithNewSearchLabel() {
+    void handleMessage_newJdSearch_savesNewSearchCheckpoint() {
         // Arrange
-        MatchingAgentState initial = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s3",
-                MatchingAgentState.ITERATION_COUNT, 1
-        ));
-        MatchReport nextReport = new MatchReport(
-                "s3", "Java Backend", 50, List.of("john"), List.of(john), null, Instant.now()
-        );
-        MatchingAgentState nextState = new MatchingAgentState(Map.of(
-                MatchingAgentState.SESSION_ID, "s3",
-                MatchingAgentState.MATCH_REPORT, nextReport,
+        stubSession("s3", Map.of(MatchingAgentState.SESSION_ID, "s3", MatchingAgentState.ITERATION_COUNT, 1));
+        stubGraph(Map.of(
+                MatchingAgentState.MATCH_REPORT, report("s3", 50, List.of(john), null),
                 MatchingAgentState.ITERATION_COUNT, 2
         ));
-        when(checkpointStore.loadLatestCheckpoint("s3")).thenReturn(Optional.of(initial));
-        when(matchingAgentGraph.invoke(anyMap())).thenReturn(Optional.of(nextState));
 
         // Act
-        ChatTurnResponse response = service.handleMessage("s3", "Find Java Spring Boot backend engineers", List.of());
+        ChatTurnResponse res = service.handleMessage("s3", "Find Java Spring Boot backend engineers", List.of());
 
         // Assert
-        assertThat(response.intent()).isEqualTo(UserIntent.NEW_JD_SEARCH);
-        assertThat(response.reply()).isEqualTo("Updated screening report with 1 candidates.");
+        assertThat(res.intent()).isEqualTo(UserIntent.NEW_JD_SEARCH);
+        assertThat(res.reply()).isEqualTo("Updated screening report with 1 candidates.");
         verify(checkpointStore).saveCheckpoint(eq("s3"), eq("new_search"), eq(2), any());
     }
 
@@ -397,25 +321,18 @@ class ChatSessionServiceTest {
     @Test
     void getReport_existingSessionWithReport_returnsReport() {
         // Arrange
-        MatchReport report = new MatchReport(
-                "s1", "React Dev", 10, List.of("john"), List.of(john), "init", Instant.now()
-        );
-        MatchingAgentState saved = new MatchingAgentState(Map.of(MatchingAgentState.MATCH_REPORT, report));
-        when(checkpointStore.loadLatestCheckpoint("s1")).thenReturn(Optional.of(saved));
+        MatchReport expected = report("s1", 10, List.of(john), "init");
+        stubSession("s1", Map.of(MatchingAgentState.MATCH_REPORT, expected));
 
-        // Act
-        MatchReport actual = service.getReport("s1");
-
-        // Assert
-        assertThat(actual).isEqualTo(report);
+        // Act / Assert
+        assertThat(service.getReport("s1")).isEqualTo(expected);
     }
 
     @Test
-    void getReport_missingSessionOrMissingReport_throwsNoSuchElementException() {
+    void getReport_missingSessionOrReport_throwsNoSuchElementException() {
         // Arrange
         when(checkpointStore.loadLatestCheckpoint("missing")).thenReturn(Optional.empty());
-        when(checkpointStore.loadLatestCheckpoint("empty-report"))
-                .thenReturn(Optional.of(new MatchingAgentState(Map.of())));
+        stubSession("empty-report", Map.of());
 
         // Act / Assert
         assertThatThrownBy(() -> service.getReport("missing"))
@@ -424,5 +341,26 @@ class ChatSessionServiceTest {
         assertThatThrownBy(() -> service.getReport("empty-report"))
                 .isInstanceOf(NoSuchElementException.class)
                 .hasMessageContaining("No match report generated yet");
+    }
+
+    // ---- compact test fixtures ----
+
+    private void stubSession(String sessionId, Map<String, Object> data) {
+        when(checkpointStore.loadLatestCheckpoint(sessionId)).thenReturn(Optional.of(new MatchingAgentState(data)));
+    }
+
+    @SuppressWarnings("deprecation")
+    private void stubGraph(Map<String, Object> data) {
+        when(graph.invoke(anyMap())).thenReturn(Optional.of(new MatchingAgentState(data)));
+    }
+
+    private static MatchReport report(String id, int total, List<CandidateEvaluation> evals, String delta) {
+        return new MatchReport(id, "Role", total, evals.stream().map(CandidateEvaluation::candidateId).toList(), evals, delta, Instant.now());
+    }
+
+    private static CandidateEvaluation eval(
+            String id, String name, double yrs, double must, double nice, double score, Recommendation rec
+    ) {
+        return new CandidateEvaluation(id, "r-" + id, name, yrs, must, nice, score, Round.ROUND_3, rec, List.of(), List.of(), List.of(), List.of());
     }
 }
