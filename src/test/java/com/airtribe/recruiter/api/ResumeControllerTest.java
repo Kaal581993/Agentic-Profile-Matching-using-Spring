@@ -6,6 +6,7 @@ import com.airtribe.recruiter.api.dto.ResumeDtos.TextResumeRequest;
 import com.airtribe.recruiter.domain.model.IngestionReport;
 import com.airtribe.recruiter.domain.port.ResumeParsingException;
 import com.airtribe.recruiter.entities.CandidateEntity;
+import com.airtribe.recruiter.exception.InvalidRequestException;
 import com.airtribe.recruiter.infrastructure.security.PathSandboxGuard;
 import com.airtribe.recruiter.repository.CandidateRepository;
 import com.airtribe.recruiter.service.ResumeIngestionService;
@@ -136,7 +137,7 @@ class ResumeControllerTest {
     @Test
     void uploadEmptyArrayThrowsBadRequest() {
         assertThatThrownBy(() -> controller.uploadResumes(new MultipartFile[]{}))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test

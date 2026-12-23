@@ -8,6 +8,7 @@ import com.airtribe.recruiter.domain.port.ParsedResume;
 import com.airtribe.recruiter.domain.port.ResumeParsingException;
 import com.airtribe.recruiter.domain.port.ResumeVectorPort;
 import com.airtribe.recruiter.entities.CandidateEntity;
+import com.airtribe.recruiter.exception.ResumeStorageException;
 import com.airtribe.recruiter.infrastructure.parser.MetaDataExtractor;
 import com.airtribe.recruiter.infrastructure.parser.ResumeSectionChunker;
 import com.airtribe.recruiter.infrastructure.security.PathSandboxGuard;
@@ -148,7 +149,7 @@ public class ResumeIngestionService {
                 }
             }
         } catch (IOException e) {
-            throw new RuntimeException("Failed to list directory: " + safeDir, e);
+            throw new ResumeStorageException("Failed to list directory: " + safeDir, e);
         }
 
         return new IngestionReport(ingested, skippedDuplicates, failedFiles.size(), failedFiles);

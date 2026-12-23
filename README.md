@@ -95,6 +95,13 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 | `POST /api/resumes/ingest-dir` | Batch ingest resumes inside the sandboxed resumes directory |
 | `GET /api/resumes` | List indexed candidate summaries (`id`, `name`, `totalExperience`, `skills`, `rawTextHash`, `createdAt`) |
 
+### Validations, Custom Exceptions & RFC-7807 Global Error Handling
+- **Request Validation (Jakarta Bean Validation):**
+  - `StartSessionRequest` (`@NotBlank`, `@Size(min = 10, max = 20_000)`), `ChatMessageRequest` (`@NotBlank`, `@Size(max = 5_000)`, `@Size(max = 10)` on `candidateIds`), `TextResumeRequest` (`@NotBlank`, `@Size(min = 2, max = 120)` name, `@Size(min = 20, max = 200_000)` content), `IngestDirectoryRequest` (`@Size(max = 260)`).
+  - `@Validated` on `ChatController` and `TraceController` path/query parameters (`sessionId`, `message`).
+- **Custom Domain Exceptions (`com.airtribe.recruiter.exception`):** `AppException` (base), `InvalidRequestException` (`400`), `ResourceNotFoundException` (`404`), `SecurityViolationException` (`403`), `ResumeStorageException` (`500`).
+- **Global Handler (`GlobalExceptionHandler`):** Returns structured RFC-7807 `ProblemDetail` (`title`, `status`, `detail`, `type`, `errorCode`, `timestamp`, `path`, plus `fieldErrors` map on validation failures) covering `AppException`, `MethodArgumentNotValidException`, `ConstraintViolationException`, `HttpMessageNotReadableException`, `MethodArgumentTypeMismatchException`, `MissingServletRequestParameterException`, `MissingServletRequestPartException`, `MaxUploadSizeExceededException` (`413`), `HttpMediaTypeNotSupportedException` (`415`), `ResumeParsingException` (`422`), `SecurityException` (`403`), `NoSuchElementException` (`404`), `ResponseStatusException`, and safe redacted `Exception` (`500`).
+
 ### Workflow Demo Video & Feature Screenshots
 - **Full Workflow Screen Recording:** [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) *(Live 30 fps H.264 MP4, 1440×900, 52 s, 2.22 MB — real Chromium screen capture via Xvfb + `ffmpeg x11grab`: Screening Workspace → Dark/Light Theme Toggle → Resume Upload & Live Typing on `/resumes` (`120 → 121` corpus) → Iterative Refinement Rank Delta → Side-by-Side Compare → Candidate Deep Dive → Traces & Security Filters)*
 
@@ -139,6 +146,14 @@ A lightweight native **Qt 6 Quick / QML** desktop application sharing the same S
 | **Windows** | `powershell -ExecutionPolicy Bypass -File .\desktop-qml\install-windows.ps1` | `%LOCALAPPDATA%\Programs\TalentMatchAI\talentmatch-desktop.exe` + Desktop shortcut |
 | **macOS** | `./desktop-qml/install-macos.sh` | `/Applications/TalentMatch AI.app` |
 
+### Packaging & Distribution (`v1.1.0`)
+| Platform / Registry | Package Files | Install / Submit Command |
+| :--- | :--- | :--- |
+| **GitHub Releases** | [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) | Pushing tag `v*` publishes Linux binary, `.deb`, Windows `.zip` (`windeployqt`), macOS `.tar.gz`, `SHA256SUMS.txt`, `PKGBUILD`, and WinGet manifests |
+| **Debian / Ubuntu (`.deb`)** | [`packaging/debian/build-deb.sh`](packaging/debian/build-deb.sh) | `sudo apt install ./talentmatch-desktop_1.1.0_amd64.deb` |
+| **Arch / Garuda (AUR)** | [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) | `cd packaging/aur && makepkg -si && makepkg --printsrcinfo > .SRCINFO` *(push to `ssh://aur@aur.archlinux.org/talentmatch-desktop-git.git` with your AUR SSH key)* |
+| **Windows (WinGet)** | [`packaging/winget/`](packaging/winget/) (`Kaal581993.TalentMatchAI`) | Update `InstallerSha256` from release `SHA256SUMS.txt`, then submit PR to `microsoft/winget-pkgs` via `wingetcreate submit` |
+
 ### Garuda / Arch Linux AUR Package (`packaging/aur/PKGBUILD`)
 
 A ready-to-submit **Qt 6 + QML + CMake** AUR package is included at [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) (`talentmatch-desktop-git`, MIT license, verified MIT [`LICENSE`](LICENSE) and desktop entry [`desktop-qml/assets/talentmatch-desktop.desktop`](desktop-qml/assets/talentmatch-desktop.desktop)):
@@ -162,7 +177,7 @@ cd aur-repo && git add PKGBUILD .SRCINFO && git commit -m "Initial upload: talen
 | :--- | :--- | :--- |
 | **Backend Eval Suite** | 26-scenario Golden Evals (`./mvnw test`) | **26 / 26 PASS** (`Recall@10 = 1.0`, Grounding `100%`, Decision `100%`, Security `100%`) |
 | **Backend Retrieval** | 120-resume Round 1 Lucene BM25 funnel | **Top 10 in `< 500 ms`** |
-| **Backend Unit Suite** | All unit + workflow + eval tests | **70 / 70 PASS** (CI green on JDK 21) |
+| **Backend Unit Suite** | All unit + workflow + eval tests | **77 / 77 PASS** (CI green on JDK 21) |
 | **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **203 KB** (`~/.local/bin/talentmatch-desktop`) |
 | **Desktop CI Matrix** | GitHub Actions `desktop-release.yml` (run `51255630976`) | **Linux ✅ · Windows `.exe` ✅ · macOS `.app` ✅** |
 

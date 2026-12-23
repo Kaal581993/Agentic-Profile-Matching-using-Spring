@@ -26,15 +26,16 @@ public final class ResumeDtos {
 
     public record TextResumeRequest(
             @NotBlank(message = "Candidate or file name is required")
-            @Size(max = 120, message = "Name must be at most 120 characters")
+            @Size(min = 2, max = 120, message = "Name must be between 2 and 120 characters")
             String name,
             @NotBlank(message = "Resume content is required")
-            @Size(max = 200_000, message = "Resume content exceeds maximum length")
+            @Size(min = 20, max = 200_000, message = "Resume content must be between 20 and 200,000 characters")
             String content
     ) {
     }
 
     public record IngestDirectoryRequest(
+            @Size(max = 260, message = "directoryPath must be at most 260 characters")
             String directoryPath
     ) {
     }
