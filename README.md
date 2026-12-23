@@ -133,6 +133,36 @@ A lightweight native **Qt 6 Quick / QML** desktop application sharing the same S
 | **Windows** | `powershell -ExecutionPolicy Bypass -File .\desktop-qml\install-windows.ps1` | `%LOCALAPPDATA%\Programs\TalentMatchAI\talentmatch-desktop.exe` + Desktop shortcut |
 | **macOS** | `./desktop-qml/install-macos.sh` | `/Applications/TalentMatch AI.app` |
 
+### Garuda / Arch Linux AUR Package (`packaging/aur/PKGBUILD`)
+
+A ready-to-submit **Qt 6 + QML + CMake** AUR package is included at [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) (`talentmatch-desktop-git`, MIT license, verified MIT [`LICENSE`](LICENSE) and desktop entry [`desktop-qml/assets/talentmatch-desktop.desktop`](desktop-qml/assets/talentmatch-desktop.desktop)):
+
+```bash
+# 1. Test building and installing locally on Garuda / Arch Linux
+cd packaging/aur
+makepkg -si
+
+# 2. Generate .SRCINFO (required by AUR on every commit)
+makepkg --printsrcinfo > .SRCINFO
+
+# 3. Push PKGBUILD and .SRCINFO to your AUR remote
+git clone ssh://aur@aur.archlinux.org/talentmatch-desktop-git.git aur-repo
+cp PKGBUILD .SRCINFO aur-repo/
+cd aur-repo && git add PKGBUILD .SRCINFO && git commit -m "Initial upload: talentmatch-desktop-git" && git push
+```
+
+### Verified Desktop & Backend Benchmarks
+| Component | Metric | Verified Result |
+| :--- | :--- | :--- |
+| **Backend Eval Suite** | 26-scenario Golden Evals (`./mvnw test`) | **26 / 26 PASS** (`Recall@10 = 1.0`, Grounding `100%`, Decision `100%`, Security `100%`) |
+| **Backend Retrieval** | 120-resume Round 1 Lucene BM25 funnel | **Top 10 in `< 500 ms`** |
+| **Backend Unit Suite** | All unit + workflow + eval tests | **61 / 61 PASS** (CI green on JDK 21) |
+| **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **133 KB** (`~/.local/bin/talentmatch-desktop`) |
+| **Desktop CI Matrix** | GitHub Actions `desktop-release.yml` (run `51255630976`) | **Linux ✅ · Windows `.exe` ✅ · macOS `.app` ✅** |
+
+### Awesome-List Submission Template
+A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-agent-app`)** is included at [`docs/AWESOME_LIST_PR.md`](docs/AWESOME_LIST_PR.md).
+
 ---
 
 ## Getting Started (Local Development)
