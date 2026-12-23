@@ -70,7 +70,7 @@ private:
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("TalentMatch AI Desktop");
-    app.setApplicationVersion("1.1.0");
+    app.setApplicationVersion("1.2.0");
     app.setOrganizationName("Airtribe");
 
     ResumeUploader resumeUploader;

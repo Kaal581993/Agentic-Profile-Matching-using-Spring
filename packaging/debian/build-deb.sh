@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-1.1.0}"
+VERSION="${1:-1.2.0}"
 BINARY_PATH="${2:-build-qml/talentmatch-desktop}"
 OUT_DIR="${3:-dist-packages}"
 PKG_NAME="talentmatch-desktop"

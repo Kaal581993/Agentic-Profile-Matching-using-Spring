@@ -1,4 +1,4 @@
-name: Cross-Platform Desktop Builds & Releases (Qt6/QML)
+name: Cross-Platform Builds & Releases (Backend, Frontend, Qt6/QML)
 
 on:
   push:
@@ -12,6 +12,68 @@ permissions:
   contents: write
 
 jobs:
+  build-backend-jar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build runnable Spring Boot JAR
+        run: |
+          ./mvnw clean package -DskipTests -B
+          mkdir -p dist-release
+          cp target/resume-matcher-agent-*.jar dist-release/
+          rm -f dist-release/*.original
+
+      - name: Upload backend JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talentmatch-backend-jar
+          path: dist-release/
+
+  build-frontend-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: my-frontend/package-lock.json
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=1.2.0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build React production bundle
+        run: |
+          cd my-frontend
+          npm ci
+          npm run build
+          mkdir -p ../dist-release
+          tar -C dist -czf "../dist-release/talentmatch-frontend-dist-${{ steps.ver.outputs.version }}.tar.gz" .
+
+      - name: Upload frontend bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talentmatch-frontend-dist
+          path: dist-release/
+
   build-qml-desktop:
     strategy:
       fail-fast: false
@@ -42,7 +104,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "version=1.1.0" >> "$GITHUB_OUTPUT"
+            echo "version=1.2.0" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Configure CMake
@@ -80,7 +142,7 @@ jobs:
           path: dist-release/
 
   publish-release:
-    needs: build-qml-desktop
+    needs: [ build-backend-jar, build-frontend-dist, build-qml-desktop ]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
