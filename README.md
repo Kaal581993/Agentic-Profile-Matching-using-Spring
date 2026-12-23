@@ -177,7 +177,7 @@ cd aur-repo && git add PKGBUILD .SRCINFO && git commit -m "Initial upload: talen
 | :--- | :--- | :--- |
 | **Backend Eval Suite** | 26-scenario Golden Evals (`./mvnw test`) | **26 / 26 PASS** (`Recall@10 = 1.0`, Grounding `100%`, Decision `100%`, Security `100%`) |
 | **Backend Retrieval** | 120-resume Round 1 Lucene BM25 funnel | **Top 10 in `< 500 ms`** |
-| **Backend Unit Suite** | All unit + workflow + eval tests | **77 / 77 PASS** (CI green on JDK 21) |
+| **Backend Unit Suite** | All unit + workflow + eval tests | **130 / 130 PASS** (CI green on JDK 21) |
 | **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **203 KB** (`~/.local/bin/talentmatch-desktop`) |
 | **Desktop CI Matrix** | GitHub Actions `desktop-release.yml` (run `51255630976`) | **Linux ✅ · Windows `.exe` ✅ · macOS `.app` ✅** |
 
