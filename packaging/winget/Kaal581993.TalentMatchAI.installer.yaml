@@ -10,6 +10,6 @@ NestedInstallerFiles:
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/download/v1.2.0/talentmatch-desktop-windows-x64.zip
-    InstallerSha256: F0B057C67DC35928685E575A2276F00BBC7DE30AA9059EE4DF3FBDCD65C99CEF
+    InstallerSha256: 679D884E76C7236F0D72EBC2862ADDEFADD424EB63BD8BE0CE85793D5BF3A51B
 ManifestType: installer
 ManifestVersion: 1.6.0
