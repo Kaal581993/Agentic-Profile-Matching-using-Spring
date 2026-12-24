@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.airtribe.recruiter</groupId>
 	<artifactId>resume-matcher-agent</artifactId>
-	<version>1.2.0</version>
+	<version>1.3.0</version>
 	<name>resume-matcher-agent</name>
 	<description/>
 	<url/>

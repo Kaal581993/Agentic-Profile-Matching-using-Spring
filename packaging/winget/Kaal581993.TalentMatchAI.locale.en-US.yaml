@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 
 PackageIdentifier: Kaal581993.TalentMatchAI
-PackageVersion: 1.2.0
+PackageVersion: 1.3.0
 PackageLocale: en-US
 Publisher: Viral Prajapati (Kaal581993)
 PublisherUrl: https://github.com/Kaal581993
@@ -14,7 +14,7 @@ Description: >-
   Native Qt 6 Quick / QML desktop client for the TalentMatch AI Candidate Matching
   & Screening Agent (Spring Boot + Spring AI + LangGraph4j). Includes resume upload,
   3-round hybrid RAG screening, pairwise ranking comparison, and persistent audit traces.
-ReleaseNotesUrl: https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0
+ReleaseNotesUrl: https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.3.0
 Tags:
   - ai-agent
   - recruiter
