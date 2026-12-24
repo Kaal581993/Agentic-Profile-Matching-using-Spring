@@ -48,7 +48,7 @@ stateDiagram-v2
 | **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ✅ **Complete** | `PromptInjectionSanitizer`, `GroundingVerifierService`, `FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `ComparisonResult`, `CandidateEvaluationRepository`, and unit tests all pass. |
 | **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ✅ **Complete** | Event-driven tracing (`TraceEventListener`, `TracedNodeAction`), `PostgresCheckpointStore`, 3-round pipeline (`InitialScreenStage`, `DeepAnalysisStage`, `FinalDecisionStage`), `RankDeltaExplainerService`, all 6 nodes, `MatchingGraphConfig`, and unit tests pass. |
 | **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ✅ **Complete** | REST/SSE `ChatController`, `TraceController`, `GlobalExceptionHandler`, `IntentRouterService`, `ChatSessionService`, `CliChatRunner` (`@Profile("cli")`), and unit tests pass. |
-| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ✅ **Complete** | 26-scenario `golden-eval-dataset.json`, `EvalMetricsCalculator`, `AgentEvalSuiteTest` (incl. 120-resume benchmark), `CandidateRepositoryQueryTest`, `GlobalExceptionHandlerTest`, expanded service tests (**142 / 142 PASS**), and `.github/workflows/ci-evals.yml`. |
+| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ✅ **Complete** | 26-scenario `golden-eval-dataset.json`, `EvalMetricsCalculator`, `AgentEvalSuiteTest` (incl. 120-resume benchmark), `CandidateRepositoryQueryTest`, `GlobalExceptionHandlerTest`, expanded service tests (**145 / 145 PASS**), and `.github/workflows/ci-evals.yml`. |
 
 ---
 
@@ -61,14 +61,14 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
   - `AgentCheckpointEntity` (`agent_checkpoints`, indexed by `(session_id, step_index)`, `TEXT` JSON snapshot)
   - `ExecutionTraceEntity` (`execution_traces`, indexed by `(session_id, created_at)`, immutable append-only trace)
 - **Immutable Domain Records:**
-  - `ScoringWeights` (validates non-negative weights summing to `1.0`, `defaults()` = `0.60 / 0.25 / 0.15`)
+  - `ScoringWeights` (strictly validates non-negative weights summing to `1.0`, `defaults()` = `0.60 / 0.25 / 0.15`, plus `normalized(...)` used by `RecruitmentTools`'s lenient `RawJobRequirements` / `RawScoringWeights` DTOs so unnormalized LLM outputs like `{1.0, 1.0, 1.0}` never crash `/api/sessions`)
   - `JobRequirements`, `EvidenceCitation`, `CandidateEvaluation`, `RankedCandidate`, `RankSnapshot`, `MatchReport`
 - **Enums:**
   - `Recommendation` (`HIRE`, `BORDERLINE`, `NO_HIRE`), `Round` (`ROUND_1`, `ROUND_2`, `ROUND_3`), `EventType` (`NODE_START`, `NODE_END`, `TOOL_CALL`, `ERROR`, `SECURITY_BLOCK`, `VERIFICATION`)
 
 ### Final Submission Checklist
 - [x] Live 30 fps workflow screen recording captured at [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) with feature screenshots `01..08*.png`.
-- [x] Passing CI Golden Eval gate (`26 / 26`), **142 / 142** backend tests, and cross-platform [`v1.2.0` release](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0).
+- [x] Passing CI Golden Eval gate (`26 / 26`), **145 / 145** backend tests, and cross-platform [`v1.2.0` release](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0).
 - [ ] Optional: configure `DB_PASSWORD` in untracked `.env.local` and run `./scripts/run-local.sh` for live end-to-end runs (chat defaults to free hosted Kilo Gateway Nemotron + local Ollama embeddings).
 
 ---
@@ -178,7 +178,7 @@ cd aur-repo && git add PKGBUILD .SRCINFO && git commit -m "Initial upload: talen
 | :--- | :--- | :--- |
 | **Backend Eval Suite** | 26-scenario Golden Evals (`./mvnw test`) | **26 / 26 PASS** (`Recall@10 = 1.0`, Grounding `100%`, Decision `100%`, Security `100%`) |
 | **Backend Retrieval** | 120-resume Round 1 Lucene BM25 funnel | **Top 10 in `< 500 ms`** |
-| **Backend Unit Suite** | All unit + workflow + eval tests | **142 / 142 PASS** (CI green on JDK 21) |
+| **Backend Unit Suite** | All unit + workflow + eval tests | **145 / 145 PASS** (CI green on JDK 21) |
 | **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **203 KB** (`~/.local/bin/talentmatch-desktop`) |
 | **Release CI Matrix** | GitHub Actions `desktop-release.yml` ([`v1.2.0` run `51298142996`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/actions/runs/51298142996)) | **JAR ✅ · React ✅ · Linux + `.deb` ✅ · Windows `.zip` ✅ · macOS `.app` ✅** |
 
@@ -189,7 +189,7 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 
 ## Getting Started (Local Development)
 
-- **Default Hosted LLM (Zero Secret Committed):** `application.properties` defaults chat to **Kilo Gateway** (`https://ai-gateway.kilo.ai/api/v1`) with **`nvidia/nemotron-3.5-super-vl:free`** (verified returning clean structured JSON — `nvidia/nemotron-3-ultra-550b-a55b:free` currently returns HTTP `404` upstream at Nvidia) and embeddings to local Ollama `mxbai-embed-large:latest` (`1024`-dim). Override any value via env vars or untracked `.env.local`.
+- **Default Hosted LLM (Zero Secret Committed):** `application.properties` defaults chat to **Kilo Gateway** (`https://ai-gateway.kilo.ai/api/v1`) with **`nvidia/nemotron-3.5-super-vl:free`** (verified returning clean structured JSON — `nvidia/nemotron-3-ultra-550b-a55b:free` currently returns HTTP `404` upstream at Nvidia) and embeddings to local Ollama `mxbai-embed-large:latest` (`1024`-dim). `RecruitmentTools` deserializes extracted JD requirements through lenient DTOs (`ScoringWeights.normalized(...)`) so unnormalized LLM weights are scaled safely to sum to `1.0`. Override any value via env vars or untracked `.env.local`.
 
 ### Prerequisites
 - Java 21+ (`JAVA_HOME` configured — required by `langgraph4j-core 2.0.0-beta3`)
@@ -202,7 +202,7 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 ### Hot Reload & Local Database Notes
 - **Strict Port `5432` Routing:** `spring.docker.compose.enabled=false` prevents Spring Boot from starting a duplicate Postgres container on a random port; it always connects to `jdbc:postgresql://localhost:5432/resume_matcher`.
 - **Hot Reload:** Backend uses `spring-boot-devtools` (`LiveReload :35729`) with [`src/main/resources/META-INF/spring-devtools.properties`](src/main/resources/META-INF/spring-devtools.properties) keeping `langgraph4j` and `async-generator` inside `RestartClassLoader` (prevents `ClassCastException` on `JobRequirements`/domain records during state cloning). Frontend uses Vite HMR (`strictPort: true`, `http://localhost:5173`).
-- **`pgvector` Dimensions:** Keep `EMBEDDING_DIMENSIONS` consistent with your existing `vector_store` table (`1024` for Ollama `mxbai-embed-large`, `768` for Gemini `text-embedding-004`, `1536` for OpenAI `text-embedding-3-small`). Drop/recreate `vector_store` when switching embedding models.
+- **`pgvector` Dimensions & Gemini Notes:** Keep `EMBEDDING_DIMENSIONS` consistent with your existing `vector_store` table (`1024` for Ollama `mxbai-embed-large`, `3072` for Gemini `gemini-embedding-001`, `1536` for OpenAI `text-embedding-3-small`). `./scripts/run-local.sh --provider=gemini` replaces the deprecated `text-embedding-004` model and automatically reuses local Ollama (`1024`-dim) when running to match the existing schema and avoid extra API cost. If Gemini chat returns `402 RESOURCE_EXHAUSTED`, your AI Studio project's prepayment credits are depleted — fund it at AI Studio billing or use `--provider=kilo` / `--provider=ollama`. Drop/recreate `vector_store` when switching embedding dimensions.
 - **Desktop Warnings (Linux):** `./scripts/run-local.sh --with-desktop` launches `talentmatch-desktop` with `QT_QUICK_CONTROLS_STYLE=Fusion` and `LC_ALL=C.UTF-8` to suppress upstream KDE Breeze binding-loop and `xkbcommon` compose warnings.
 
 ### Useful Commands
@@ -211,7 +211,7 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 # Interactive provider menu: kilo | gemini | claude | codex | ollama (reads system creds dynamically)
 ./scripts/run-local.sh                     # Interactive choice + DB + Backend + Frontend
 ./scripts/run-local.sh --provider=kilo     # Kilo Gateway chat + local Ollama mxbai-embed-large
-./scripts/run-local.sh --provider=gemini   # Gemini chat + text-embedding-004
+./scripts/run-local.sh --provider=gemini   # Gemini chat + local Ollama mxbai-embed-large (fallback: gemini-embedding-001)
 ./scripts/run-local.sh --provider=claude   # Claude (ANTHROPIC_API_KEY or via Kilo Gateway)
 ./scripts/run-local.sh --provider=codex    # OpenAI / ~/.codex/auth.json
 ./scripts/run-local.sh --provider=ollama   # 100% local Ollama (no API key needed)
