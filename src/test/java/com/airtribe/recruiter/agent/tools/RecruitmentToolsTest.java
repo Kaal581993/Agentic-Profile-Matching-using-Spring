@@ -51,23 +51,24 @@ class RecruitmentToolsTest {
     @Test
     void extractRequirementsCallsChatClientAndReturnsTypedRecord() {
         ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
-        JobRequirements expected = new JobRequirements(
+        RecruitmentTools.RawJobRequirements raw = new RecruitmentTools.RawJobRequirements(
                 "Senior React Engineer",
                 List.of("React", "TypeScript"),
                 List.of("GraphQL"),
                 3.0,
                 null,
                 List.of("SaaS"),
-                ScoringWeights.defaults()
+                new RecruitmentTools.RawScoringWeights(0.60, 0.25, 0.15)
         );
+        JobRequirements expected = raw.toDomain();
 
         when(chatClient.prompt()
                 .options(any())
                 .system(any(String.class))
                 .user(any(String.class))
                 .call()
-                .entity(JobRequirements.class))
-                .thenReturn(expected);
+                .entity(RecruitmentTools.RawJobRequirements.class))
+                .thenReturn(raw);
 
         RecruitmentTools tools = new RecruitmentTools(
                 mockBuilderReturning(chatClient),
@@ -80,6 +81,75 @@ class RecruitmentToolsTest {
         );
 
         assertThat(actual).isEqualTo(expected);
+    }
+
+    @Test
+    void extractRequirementsNormalizesUnnormalizedWeightsAndInvalidBounds() {
+        ChatClient chatClient = mock(ChatClient.class, Answers.RETURNS_DEEP_STUBS);
+        RecruitmentTools.RawJobRequirements raw = new RecruitmentTools.RawJobRequirements(
+                "Backend Engineer",
+                List.of("Java", "Spring Boot"),
+                List.of("Docker"),
+                -2.0,
+                1.0,
+                List.of(),
+                new RecruitmentTools.RawScoringWeights(1.0, 1.0, 1.0)
+        );
+
+        when(chatClient.prompt()
+                .options(any())
+                .system(any(String.class))
+                .user(any(String.class))
+                .call()
+                .entity(RecruitmentTools.RawJobRequirements.class))
+                .thenReturn(raw);
+
+        RecruitmentTools tools = new RecruitmentTools(
+                mockBuilderReturning(chatClient),
+                new InMemoryCandidateEvaluationRepository(),
+                new PromptInjectionSanitizer()
+        );
+
+        JobRequirements actual = tools.extractRequirements(
+                "Looking for a Backend Engineer skilled in Java, Spring Boot, and Docker."
+        );
+
+        double sum = actual.scoringWeights().mustHaveWeight()
+                + actual.scoringWeights().niceToHaveWeight()
+                + actual.scoringWeights().experienceWeight();
+        assertThat(sum).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(actual.scoringWeights().mustHaveWeight()).isCloseTo(1.0 / 3.0, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(actual.minExperience()).isEqualTo(0.0);
+        assertThat(actual.maxExperience()).isEqualTo(1.0);
+    }
+
+    @Test
+    void rawJobRequirementsDeserializesUnnormalizedWeightsFromJson() {
+        tools.jackson.databind.json.JsonMapper mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+        String llmJson = """
+                {
+                  "roleTitle": "Technical Support Engineer",
+                  "mustHaveSkills": ["Linux", "SQL"],
+                  "niceToHaveSkills": ["Docker"],
+                  "minExperience": 2.0,
+                  "maxExperience": null,
+                  "domainConstraints": [],
+                  "scoringWeights": {
+                    "mustHaveWeight": 1.0,
+                    "niceToHaveWeight": 1.0,
+                    "experienceWeight": 1.0
+                  }
+                }
+                """;
+
+        RecruitmentTools.RawJobRequirements raw = mapper.readValue(llmJson, RecruitmentTools.RawJobRequirements.class);
+        JobRequirements domain = raw.toDomain();
+
+        assertThat(domain.roleTitle()).isEqualTo("Technical Support Engineer");
+        assertThat(domain.scoringWeights().mustHaveWeight()
+                + domain.scoringWeights().niceToHaveWeight()
+                + domain.scoringWeights().experienceWeight())
+                .isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-6));
     }
 
     @Test

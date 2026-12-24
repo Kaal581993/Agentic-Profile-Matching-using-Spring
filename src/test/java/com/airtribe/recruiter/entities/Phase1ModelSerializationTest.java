@@ -111,6 +111,18 @@ class Phase1ModelSerializationTest {
     }
 
     @Test
+    void scoringWeightsNormalizedHandlesUnnormalizedAndInvalidSums() {
+        ScoringWeights equal = ScoringWeights.normalized(1.0, 1.0, 1.0);
+        assertThat(equal.mustHaveWeight() + equal.niceToHaveWeight() + equal.experienceWeight())
+            .isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(equal.mustHaveWeight()).isCloseTo(1.0 / 3.0, org.assertj.core.data.Offset.offset(1e-6));
+
+        assertThat(ScoringWeights.normalized(0.0, 0.0, 0.0)).isEqualTo(ScoringWeights.defaults());
+        assertThat(ScoringWeights.normalized(-1.0, Double.NaN, 0.0)).isEqualTo(ScoringWeights.defaults());
+        assertThat(ScoringWeights.normalized(2.0, 2.0, 0.0)).isEqualTo(new ScoringWeights(0.5, 0.5, 0.0));
+    }
+
+    @Test
     void jobRequirementsRejectsInvalidExperienceRangesAndDefaultsNullLists() {
         assertThatThrownBy(() -> new JobRequirements(
             "Engineer", List.of("Java"), null, 5.0, 2.0, null, null

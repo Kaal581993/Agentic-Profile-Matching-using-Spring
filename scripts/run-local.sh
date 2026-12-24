@@ -123,7 +123,7 @@ if [[ -z "${PROVIDER}" ]]; then
   if [[ -t 0 ]]; then
     echo "Select AI provider credentials to load from this system:"
     echo "  1) kilo    — Kilo Gateway (chat via ai-gateway.kilo.ai/api/v1; embeddings via local Ollama if running)"
-    echo "  2) gemini  — Google Gemini API key (chat + text-embedding-004)"
+    echo "  2) gemini  — Google Gemini API key (chat via Gemini; embeddings via local Ollama if running)"
     echo "  3) claude  — Claude (ANTHROPIC_API_KEY, or Anthropic Claude routed via Kilo Gateway)"
     echo "  4) codex   — OpenAI / Codex CLI auth (~/.codex/auth.json or OPENAI_API_KEY)"
     echo "  5) ollama  — Local Ollama (http://127.0.0.1:11434/v1 — no API key needed)"
@@ -182,14 +182,19 @@ case "${PROVIDER}" in
     export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}"
     export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
     export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
-    export OPENAI_EMBEDDING_BASE_URL="${OPENAI_EMBEDDING_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}"
-    export OPENAI_EMBEDDING_API_KEY="${OPENAI_EMBEDDING_API_KEY:-${TOKEN}}"
-    export OPENAI_EMBEDDING_MODEL="${OPENAI_EMBEDDING_MODEL:-text-embedding-004}"
-    export EMBEDDING_DIMENSIONS="${EMBEDDING_DIMENSIONS:-768}"
     export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
     unset TOKEN
     echo "[ai] Chat -> Gemini OpenAI-compat (${OPENAI_CHAT_MODEL}, key=REDACTED)"
-    echo "[ai] Embeddings -> Gemini (${OPENAI_EMBEDDING_MODEL}, dim=${EMBEDDING_DIMENSIONS})"
+    echo "[ai] Note: If Gemini returns 402 RESOURCE_EXHAUSTED, add prepayment credits at https://aistudio.google.com/billing or switch to --provider=kilo / --provider=ollama."
+    if port_open 127.0.0.1 11434; then
+      configure_ollama_embeddings_fallback
+    else
+      export OPENAI_EMBEDDING_BASE_URL="${OPENAI_EMBEDDING_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}"
+      export OPENAI_EMBEDDING_API_KEY="${OPENAI_EMBEDDING_API_KEY:-${OPENAI_CHAT_API_KEY}}"
+      export OPENAI_EMBEDDING_MODEL="${OPENAI_EMBEDDING_MODEL:-gemini-embedding-001}"
+      export EMBEDDING_DIMENSIONS="${EMBEDDING_DIMENSIONS:-3072}"
+      echo "[ai] Embeddings -> Gemini (${OPENAI_EMBEDDING_MODEL}, dim=${EMBEDDING_DIMENSIONS}; start Ollama to reuse 1024-dim mxbai-embed-large)"
+    fi
     ;;
 
   claude)

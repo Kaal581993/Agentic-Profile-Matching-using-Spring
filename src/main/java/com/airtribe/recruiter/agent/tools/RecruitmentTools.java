@@ -6,6 +6,7 @@ import com.airtribe.recruiter.domain.model.ComparisonResult.PairwiseDiff;
 import com.airtribe.recruiter.entities.CandidateEvaluation;
 import com.airtribe.recruiter.entities.EvidenceCitation;
 import com.airtribe.recruiter.entities.JobRequirements;
+import com.airtribe.recruiter.entities.ScoringWeights;
 import com.airtribe.recruiter.infrastructure.security.PromptInjectionSanitizer;
 import com.airtribe.recruiter.infrastructure.security.SanitizedText;
 import com.airtribe.recruiter.repository.CandidateEvaluationRepository;
@@ -54,16 +55,68 @@ public class RecruitmentTools {
 
         SanitizedText sanitized = sanitizer.sanitize(jdText);
 
-        return chatClient.prompt()
+        RawJobRequirements raw = chatClient.prompt()
                 .options(ChatOptions.builder().temperature(0.0))
                 .system("""
                         You are an expert technical recruiter.
                         Extract structured job requirements strictly from the provided job description.
                         Do not invent skills or experience requirements that are not stated.
+                        For scoringWeights, return non-negative decimal numbers that sum to 1.0
+                        (default: mustHaveWeight=0.60, niceToHaveWeight=0.25, experienceWeight=0.15).
                         """)
                 .user(sanitized.cleanText())
                 .call()
-                .entity(JobRequirements.class);
+                .entity(RawJobRequirements.class);
+
+        if (raw == null) {
+            throw new IllegalStateException("LLM returned empty job requirements.");
+        }
+        return raw.toDomain();
+    }
+
+    /**
+     * Lenient LLM deserialization DTOs that normalize unnormalized weights (e.g., {1.0, 1.0, 1.0})
+     * and invalid numeric bounds before constructing strict domain records.
+     */
+    record RawScoringWeights(Double mustHaveWeight, Double niceToHaveWeight, Double experienceWeight) {
+        ScoringWeights toDomain() {
+            if (mustHaveWeight == null && niceToHaveWeight == null && experienceWeight == null) {
+                return ScoringWeights.defaults();
+            }
+            return ScoringWeights.normalized(
+                    mustHaveWeight == null ? 0.0 : mustHaveWeight,
+                    niceToHaveWeight == null ? 0.0 : niceToHaveWeight,
+                    experienceWeight == null ? 0.0 : experienceWeight
+            );
+        }
+    }
+
+    record RawJobRequirements(
+            String roleTitle,
+            List<String> mustHaveSkills,
+            List<String> niceToHaveSkills,
+            Double minExperience,
+            Double maxExperience,
+            List<String> domainConstraints,
+            RawScoringWeights scoringWeights
+    ) {
+        JobRequirements toDomain() {
+            double minExp = (minExperience == null || !Double.isFinite(minExperience) || minExperience < 0)
+                    ? 0.0 : minExperience;
+            Double maxExp = (maxExperience != null && Double.isFinite(maxExperience) && maxExperience >= minExp)
+                    ? maxExperience : null;
+            ScoringWeights weights = (scoringWeights == null)
+                    ? ScoringWeights.defaults() : scoringWeights.toDomain();
+            return new JobRequirements(
+                    roleTitle,
+                    mustHaveSkills,
+                    niceToHaveSkills,
+                    minExp,
+                    maxExp,
+                    domainConstraints,
+                    weights
+            );
+        }
     }
 
     @Tool(description = "Compare two or more evaluated candidates side by side with exact Java-computed "
