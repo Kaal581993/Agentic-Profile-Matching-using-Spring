@@ -25,6 +25,8 @@ target/
 /dist/
 /nbdist/
 /build-qml/
+/logs/
+.env.local
 /.nb-gradle/
 build/
 !**/src/main/**/build/

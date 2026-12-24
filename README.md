@@ -197,6 +197,12 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 
 ### Useful Commands
 ```bash
+# One-command local startup (PostgreSQL + Spring Boot :8080 + React :5173)
+# Dynamically reads your local Kilo Gateway API key & model (never hardcoded or committed)
+./scripts/run-local.sh                 # DB + Backend + Frontend
+./scripts/run-local.sh --with-desktop  # Also launch installed Qt6/QML desktop app
+./scripts/run-local.sh --backend-only  # DB + Backend only
+
 # Backend: compile & run unit tests + 26-scenario Golden Eval Suite
 ./mvnw clean test -Dtest='!*ApplicationTests' -B
 
