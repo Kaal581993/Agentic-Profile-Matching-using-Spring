@@ -1,6 +1,6 @@
 # Candidate Matching & Screening Agent (Java + Spring Boot + Spring AI)
 
-An agentic candidate matching and multi-round resume screening system built with **Java 17**, **Spring Boot 4.2.1**, **Spring AI 2.1.1**, **LangGraph4j 2.0.0-beta3**, **Apache Lucene 9.12.3**, and **PostgreSQL + `pgvector`**, implementing the requirements in [problem-statement.md](problem-statement.md).
+An agentic candidate matching and multi-round resume screening system built with **Java 21**, **Spring Boot 4.2.1**, **Spring AI 2.1.1**, **LangGraph4j 2.0.0-beta3**, **Apache Lucene 9.12.3**, and **PostgreSQL + `pgvector`**, implementing the requirements in [problem-statement.md](problem-statement.md).
 
 See [project-implementation-plan.md](project-implementation-plan.md) for the full HLD, LLD patterns, mentoring guide, and 360-degree test/boundary plan.
 
@@ -10,8 +10,8 @@ See [project-implementation-plan.md](project-implementation-plan.md) for the ful
 
 | Layer | Technology |
 | :--- | :--- |
-| Language & Build | Java 17, Maven (`./mvnw`) |
-| Framework | Spring Boot `4.2.1` (WebMVC, Validation, Data JPA, Actuator, Docker Compose) |
+| Language & Build | Java 21, Maven (`./mvnw`) |
+| Framework | Spring Boot `4.2.1` (WebMVC, Validation, Data JPA, Actuator, DevTools, Docker Compose) |
 | AI & Agent Graph | Spring AI `2.1.1` (OpenAI starter, PGVector store, Tika reader, VectorStore advisor), LangGraph4j `2.0.0-beta3` (`langgraph4j-spring-ai`) |
 | Hybrid Retrieval | Apache Lucene `9.12.3` (BM25 + exact token & numeric range filtering) + PostgreSQL `pgvector` (`pgvector/pgvector:pg16`) + Reciprocal Rank Fusion (RRF) |
 | Resilience | Spring Cloud `2026.0.1` (`spring-cloud-starter-circuitbreaker-resilience4j`) |
@@ -42,13 +42,13 @@ stateDiagram-v2
 
 | Phase | Scope | Status | Summary |
 | :--- | :--- | :---: | :--- |
-| **Phase 0** | Project Init, `pom.xml`, `compose.yaml`, Config | 🟡 **~90%** | `pom.xml` updated & verified (`./mvnw dependency:resolve` passes). `compose.yaml` (`pgvector/pgvector:pg16`) present. Remaining: configure `application.properties`/`application.yml` & remove duplicate `postgresContainer()` in `TestcontainersConfiguration.java`. |
+| **Phase 0** | Project Init, `pom.xml`, `compose.yaml`, Config | ✅ **Complete** | `pom.xml` (Java 21 + DevTools), `compose.yaml` (`5432:5432/resume_matcher`), `application.properties` (`spring.docker.compose.enabled=false`, separate chat/embedding endpoints), `META-INF/spring-devtools.properties`, and cleaned `TestcontainersConfiguration.java`. |
 | **Phase 1** | Domain Records, JPA Entities, Repositories, `MatchingAgentState` | ✅ **Complete** | All 3 JPA `@Entity` classes, 7 domain `record`s, 3 `enum`s, `MatchingAgentState` (LangGraph4j `AgentState` + `appenderWithDuplicate`), 3 JPA repositories, and unit tests (`Phase1ModelSerializationTest`, `MatchingAgentStateTest`) pass (`./mvnw clean test`). |
 | **Phase 2** | Ingestion, Safe File Tools, Lucene BM25 + `pgvector` + RRF | ✅ **Complete** | `PathSandboxGuard`, `TikaResumeParser`, `MetaDataExtractor`, `ResumeSectionChunker`, `LuceneBm25Adapter`, `PgVectorAdapter`, `HybridSearchService` (RRF), `ResumeIngestionService`, domain ports & models, and unit tests all pass. |
 | **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ✅ **Complete** | `PromptInjectionSanitizer`, `GroundingVerifierService`, `FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `ComparisonResult`, `CandidateEvaluationRepository`, and unit tests all pass. |
 | **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ✅ **Complete** | Event-driven tracing (`TraceEventListener`, `TracedNodeAction`), `PostgresCheckpointStore`, 3-round pipeline (`InitialScreenStage`, `DeepAnalysisStage`, `FinalDecisionStage`), `RankDeltaExplainerService`, all 6 nodes, `MatchingGraphConfig`, and unit tests pass. |
 | **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ✅ **Complete** | REST/SSE `ChatController`, `TraceController`, `GlobalExceptionHandler`, `IntentRouterService`, `ChatSessionService`, `CliChatRunner` (`@Profile("cli")`), and unit tests pass. |
-| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ✅ **Complete** | 26-scenario `golden-eval-dataset.json`, `EvalMetricsCalculator`, `AgentEvalSuiteTest` (incl. 120-resume benchmark), `.github/workflows/ci-evals.yml`, and cleaned `TestcontainersConfiguration.java`. |
+| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ✅ **Complete** | 26-scenario `golden-eval-dataset.json`, `EvalMetricsCalculator`, `AgentEvalSuiteTest` (incl. 120-resume benchmark), `CandidateRepositoryQueryTest`, `GlobalExceptionHandlerTest`, expanded service tests (**142 / 142 PASS**), and `.github/workflows/ci-evals.yml`. |
 
 ---
 
@@ -67,8 +67,9 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
   - `Recommendation` (`HIRE`, `BORDERLINE`, `NO_HIRE`), `Round` (`ROUND_1`, `ROUND_2`, `ROUND_3`), `EventType` (`NODE_START`, `NODE_END`, `TOOL_CALL`, `ERROR`, `SECURITY_BLOCK`, `VERIFICATION`)
 
 ### Final Submission Checklist
-- Record the 5–6 minute demo video covering Flows 1–5, persistent `GET /api/sessions/{id}/trace`, and the passing CI Golden Eval gate.
-- Set `OPENAI_API_KEY` (and `docker compose up -d`) for live end-to-end runs.
+- [x] Live 30 fps workflow screen recording captured at [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) with feature screenshots `01..08*.png`.
+- [x] Passing CI Golden Eval gate (`26 / 26`), **142 / 142** backend tests, and cross-platform [`v1.2.0` release](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0).
+- [ ] Optional: configure `DB_PASSWORD` in untracked `.env.local` and run `./scripts/run-local.sh` for live end-to-end runs (chat defaults to free hosted Kilo Gateway Nemotron + local Ollama embeddings).
 
 ---
 
@@ -93,7 +94,7 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 | `POST /api/resumes/upload` | Multipart upload of `.pdf`, `.docx`, `.txt`, `.md` files (sanitized basename, `PathSandboxGuard`, SHA-256 dedupe, returns `IngestionReport`) |
 | `POST /api/resumes/text` | Ingest raw pasted resume text (`{ name, content }`) as a sanitized `.txt` file |
 | `POST /api/resumes/ingest-dir` | Batch ingest resumes inside the sandboxed resumes directory |
-| `GET /api/resumes` | List indexed candidate summaries (`id`, `name`, `totalExperience`, `skills`, `rawTextHash`, `createdAt`) |
+| `GET /api/resumes` | List indexed candidate summaries (`id`, `name`, `totalExperience`, `skills`, `rawTextHash`, `createdAt`) via `LEFT JOIN FETCH c.skills` (`open-in-view=false`, no N+1) |
 
 ### Validations, Custom Exceptions & RFC-7807 Global Error Handling
 - **Request Validation (Jakarta Bean Validation):**
@@ -146,13 +147,13 @@ A lightweight native **Qt 6 Quick / QML** desktop application sharing the same S
 | **Windows** | `powershell -ExecutionPolicy Bypass -File .\desktop-qml\install-windows.ps1` | `%LOCALAPPDATA%\Programs\TalentMatchAI\talentmatch-desktop.exe` + Desktop shortcut |
 | **macOS** | `./desktop-qml/install-macos.sh` | `/Applications/TalentMatch AI.app` |
 
-### Packaging & Distribution (`v1.2.0`)
+### Packaging & Distribution ([`v1.2.0`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0))
 | Platform / Registry | Package Files | Install / Submit Command |
 | :--- | :--- | :--- |
-| **GitHub Releases** | [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) | Pushing tag `v*` publishes Spring Boot JAR, React frontend bundle, Linux binary, `.deb`, Windows `.zip` (`windeployqt`), macOS `.tar.gz`, `SHA256SUMS.txt`, `PKGBUILD`, and WinGet manifests |
+| **GitHub Releases** | [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) | [`v1.2.0`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0) publishes Spring Boot JAR (`219.2 MB`), React bundle (`118.1 KB`), Linux binary, `.deb`, Windows `.zip` (`windeployqt`), macOS `.tar.gz`, `SHA256SUMS.txt`, `PKGBUILD`, and WinGet manifests |
 | **Debian / Ubuntu (`.deb`)** | [`packaging/debian/build-deb.sh`](packaging/debian/build-deb.sh) | `sudo apt install ./talentmatch-desktop_1.2.0_amd64.deb` |
 | **Arch / Garuda (AUR)** | [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) | `cd packaging/aur && makepkg -si && makepkg --printsrcinfo > .SRCINFO` *(push to `ssh://aur@aur.archlinux.org/talentmatch-desktop-git.git` with your AUR SSH key)* |
-| **Windows (WinGet)** | [`packaging/winget/`](packaging/winget/) (`Kaal581993.TalentMatchAI`) | Update `InstallerSha256` from release `SHA256SUMS.txt`, then submit PR to `microsoft/winget-pkgs` via `wingetcreate submit` |
+| **Windows (WinGet)** | [`packaging/winget/`](packaging/winget/) (`Kaal581993.TalentMatchAI`) | Real `v1.2.0` `InstallerSha256` already populated — submit PR to `microsoft/winget-pkgs` via `wingetcreate submit` |
 
 ### Garuda / Arch Linux AUR Package (`packaging/aur/PKGBUILD`)
 
@@ -177,9 +178,9 @@ cd aur-repo && git add PKGBUILD .SRCINFO && git commit -m "Initial upload: talen
 | :--- | :--- | :--- |
 | **Backend Eval Suite** | 26-scenario Golden Evals (`./mvnw test`) | **26 / 26 PASS** (`Recall@10 = 1.0`, Grounding `100%`, Decision `100%`, Security `100%`) |
 | **Backend Retrieval** | 120-resume Round 1 Lucene BM25 funnel | **Top 10 in `< 500 ms`** |
-| **Backend Unit Suite** | All unit + workflow + eval tests | **139 / 139 PASS** (CI green on JDK 21) |
+| **Backend Unit Suite** | All unit + workflow + eval tests | **142 / 142 PASS** (CI green on JDK 21) |
 | **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **203 KB** (`~/.local/bin/talentmatch-desktop`) |
-| **Desktop CI Matrix** | GitHub Actions `desktop-release.yml` (run `51255630976`) | **Linux ✅ · Windows `.exe` ✅ · macOS `.app` ✅** |
+| **Release CI Matrix** | GitHub Actions `desktop-release.yml` ([`v1.2.0` run `51298142996`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/actions/runs/51298142996)) | **JAR ✅ · React ✅ · Linux + `.deb` ✅ · Windows `.zip` ✅ · macOS `.app` ✅** |
 
 ### Awesome-List Submission Template
 A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-agent-app`)** is included at [`docs/AWESOME_LIST_PR.md`](docs/AWESOME_LIST_PR.md).
@@ -194,8 +195,15 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 - Java 21+ (`JAVA_HOME` configured — required by `langgraph4j-core 2.0.0-beta3`)
 - Node.js 20+ & npm (for `my-frontend/`)
 - Qt 6.5+ & CMake 3.20+ (optional, for `desktop-qml/`)
-- Docker (for `pgvector/pgvector:pg16` via `compose.yaml` and Testcontainers)
-- OpenAI API key exported as `OPENAI_API_KEY` (or configure Ollama profile)
+- Docker (for `pgvector/pgvector:pg16` via `compose.yaml` on port `5432` and Testcontainers)
+- Local Ollama (`http://127.0.0.1:11434/v1`) with `mxbai-embed-large:latest` for embeddings (or override `OPENAI_EMBEDDING_*` for Gemini/OpenAI)
+- Optional: API key exported via env / `.env.local` if overriding the default free Kilo Gateway Nemotron chat model
+
+### Hot Reload & Local Database Notes
+- **Strict Port `5432` Routing:** `spring.docker.compose.enabled=false` prevents Spring Boot from starting a duplicate Postgres container on a random port; it always connects to `jdbc:postgresql://localhost:5432/resume_matcher`.
+- **Hot Reload:** Backend uses `spring-boot-devtools` (`LiveReload :35729`) with [`src/main/resources/META-INF/spring-devtools.properties`](src/main/resources/META-INF/spring-devtools.properties) keeping `langgraph4j` and `async-generator` inside `RestartClassLoader` (prevents `ClassCastException` on `JobRequirements`/domain records during state cloning). Frontend uses Vite HMR (`strictPort: true`, `http://localhost:5173`).
+- **`pgvector` Dimensions:** Keep `EMBEDDING_DIMENSIONS` consistent with your existing `vector_store` table (`1024` for Ollama `mxbai-embed-large`, `768` for Gemini `text-embedding-004`, `1536` for OpenAI `text-embedding-3-small`). Drop/recreate `vector_store` when switching embedding models.
+- **Desktop Warnings (Linux):** `./scripts/run-local.sh --with-desktop` launches `talentmatch-desktop` with `QT_QUICK_CONTROLS_STYLE=Fusion` and `LC_ALL=C.UTF-8` to suppress upstream KDE Breeze binding-loop and `xkbcommon` compose warnings.
 
 ### Useful Commands
 ```bash
