@@ -197,11 +197,16 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 
 ### Useful Commands
 ```bash
-# One-command local startup (PostgreSQL + Spring Boot :8080 + React :5173)
-# Dynamically reads your local Kilo Gateway API key & model (never hardcoded or committed)
-./scripts/run-local.sh                 # DB + Backend + Frontend
-./scripts/run-local.sh --with-desktop  # Also launch installed Qt6/QML desktop app
-./scripts/run-local.sh --backend-only  # DB + Backend only
+# One-command local startup (PostgreSQL :5432 + Spring Boot :8080 + React :5173)
+# Interactive provider menu: kilo | gemini | claude | codex | ollama (reads system creds dynamically)
+./scripts/run-local.sh                     # Interactive choice + DB + Backend + Frontend
+./scripts/run-local.sh --provider=kilo     # Kilo Gateway chat + local Ollama mxbai-embed-large
+./scripts/run-local.sh --provider=gemini   # Gemini chat + text-embedding-004
+./scripts/run-local.sh --provider=claude   # Claude (ANTHROPIC_API_KEY or via Kilo Gateway)
+./scripts/run-local.sh --provider=codex    # OpenAI / ~/.codex/auth.json
+./scripts/run-local.sh --provider=ollama   # 100% local Ollama (no API key needed)
+./scripts/run-local.sh --with-desktop      # Also launch installed Qt6/QML desktop app
+./scripts/run-local.sh --backend-only      # DB + Backend only
 
 # Backend: compile & run unit tests + 26-scenario Golden Eval Suite
 ./mvnw clean test -Dtest='!*ApplicationTests' -B

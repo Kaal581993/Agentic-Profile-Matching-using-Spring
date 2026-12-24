@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-command local launcher for TalentMatch AI (PostgreSQL + Spring Boot + React + optional QML desktop)
-# Reads the Kilo Gateway token dynamically from local config at runtime — never hardcodes secrets.
+# One-command local launcher for TalentMatch AI (PostgreSQL :5432 + Spring Boot :8080 + React :5173 + optional QML desktop)
+# Lets you choose between Kilo Gateway, Gemini, Claude, Codex/OpenAI, or local Ollama credentials dynamically.
+# NEVER hardcodes, prints, or commits any secret API key or password.
 #
 # Usage:
-#   ./scripts/run-local.sh                 # DB + Backend (:8080) + Frontend (:5173)
-#   ./scripts/run-local.sh --with-desktop  # Also launches installed talentmatch-desktop QML app
-#   ./scripts/run-local.sh --backend-only  # DB + Backend (:8080) only
+#   ./scripts/run-local.sh                     # Interactive provider menu + DB + Backend + Frontend
+#   ./scripts/run-local.sh --provider=kilo     # kilo | gemini | claude | codex | ollama
+#   ./scripts/run-local.sh --with-desktop      # Also launch installed talentmatch-desktop QML app
+#   ./scripts/run-local.sh --backend-only      # DB + Backend (:8080) only
 #
-# Optional env overrides (or put them in untracked .env.local):
+# Optional env overrides (or place in untracked .env.local):
 #   DB_URL, DB_USER, DB_PASSWORD
-#   OPENAI_API_KEY / KILO_API_KEY
-#   OPENAI_BASE_URL (default: https://ai-gateway.kilo.ai/api)
-#   OPENAI_COMPLETIONS_PATH (default: /v1/chat/completions)
-#   OPENAI_CHAT_MODEL (auto-read from Kilo config or fallback)
-#   OPENAI_EMBEDDING_MODEL (default: text-embedding-3-small)
-#   EMBEDDING_DIMENSIONS (default: 1536)
+#   AI_PROVIDER (kilo | gemini | claude | codex | ollama)
+#   OPENAI_CHAT_BASE_URL, OPENAI_CHAT_API_KEY, OPENAI_CHAT_MODEL
+#   OPENAI_EMBEDDING_BASE_URL, OPENAI_EMBEDDING_API_KEY, OPENAI_EMBEDDING_MODEL, EMBEDDING_DIMENSIONS
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="${ROOT_DIR}/logs"
@@ -24,10 +23,13 @@ mkdir -p "${LOG_DIR}"
 
 WITH_DESKTOP=false
 BACKEND_ONLY=false
+PROVIDER="${AI_PROVIDER:-}"
+
 for arg in "$@"; do
   case "${arg}" in
     --with-desktop) WITH_DESKTOP=true ;;
     --backend-only) BACKEND_ONLY=true ;;
+    --provider=*) PROVIDER="${arg#--provider=}" ;;
     -h|--help)
       sed -n '3,19p' "$0"
       exit 0
@@ -47,85 +49,225 @@ if [[ -f "${ROOT_DIR}/.env.local" ]]; then
   set +a
 fi
 
-# Resolve Kilo Gateway API key & default model dynamically (never printed!)
-load_kilo_config() {
-  python3 - <<'PY'
-import json, pathlib
-
-home = pathlib.Path.home()
-token = ""
-model = ""
-
-# 1. Try Kilo CLI auth.json
-auth_path = home / ".local/share/kilo/auth.json"
-if auth_path.exists():
-    try:
-        data = json.loads(auth_path.read_text(errors="replace"))
-        kilo = data.get("kilo") or {}
-        token = kilo.get("access") or ""
-    except Exception:
-        pass
-
-# 2. Fallback to Kilo Code VS Code extension secrets.json
-secrets_path = home / ".kilocode/secrets.json"
-if secrets_path.exists():
-    try:
-        data = json.loads(secrets_path.read_text(errors="replace"))
-        ext = data.get("kilo code.kilo-code") if isinstance(data.get("kilo code.kilo-code"), dict) else {}
-        if not token:
-            token = ext.get("kilocodeToken") or data.get("kilo code.kilo-code.kilocodeToken") or ""
-        raw_cfg = ext.get("roo_cline_config_api_config") or data.get("kilo code.kilo-code.roo_cline_config_api_config")
-        if raw_cfg:
-            cfg = json.loads(raw_cfg) if isinstance(raw_cfg, str) else raw_cfg
-            active = cfg.get("currentApiConfigName", "default")
-            model = ((cfg.get("apiConfigs") or {}).get(active) or {}).get("kilocodeModel") or ""
-    except Exception:
-        pass
-
-print(f"{token}\t{model}")
-PY
-}
-
-if [[ -z "${OPENAI_API_KEY:-}" ]]; then
-  if [[ -n "${KILO_API_KEY:-}" ]]; then
-    export OPENAI_API_KEY="${KILO_API_KEY}"
-    echo "[ai] Using API key from KILO_API_KEY env var."
-  elif command -v python3 >/dev/null 2>&1; then
-    IFS=$'\t' read -r KILO_TOKEN KILO_MODEL < <(load_kilo_config) || true
-    if [[ -n "${KILO_TOKEN:-}" ]]; then
-      export OPENAI_API_KEY="${KILO_TOKEN}"
-      export OPENAI_BASE_URL="${OPENAI_BASE_URL:-https://ai-gateway.kilo.ai/api}"
-      export OPENAI_COMPLETIONS_PATH="${OPENAI_COMPLETIONS_PATH:-/v1/chat/completions}"
-      export OPENAI_EMBEDDINGS_PATH="${OPENAI_EMBEDDINGS_PATH:-/v1/embeddings}"
-      if [[ -z "${OPENAI_CHAT_MODEL:-}" && -n "${KILO_MODEL:-}" ]]; then
-        export OPENAI_CHAT_MODEL="${KILO_MODEL}"
-      fi
-      unset KILO_TOKEN
-      echo "[ai] Loaded Kilo Gateway token from local config (redacted). Base URL: ${OPENAI_BASE_URL}, Chat Model: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}"
-    fi
-  fi
-fi
-
-if [[ -z "${OPENAI_API_KEY:-}" ]]; then
-  echo "[ai] WARNING: No OPENAI_API_KEY / Kilo Gateway token found. Backend AI calls may fail." >&2
-else
-  export OPENAI_BASE_URL="${OPENAI_BASE_URL:-https://api.openai.com}"
-fi
-
-# Database connection defaults
-export DB_URL="${DB_URL:-jdbc:postgresql://localhost:5432/resume_matcher}"
-export DB_USER="${DB_USER:-postgres}"
-
 port_open() {
   local host="$1" port="$2"
   (exec 3<>"/dev/tcp/${host}/${port}") >/dev/null 2>&1
 }
 
-# 1. Start PostgreSQL + pgvector if nothing is listening on :5432
+# Read credential dynamically from local system configs (stdout only captured into vars — NEVER printed)
+read_cred() {
+  local target="$1"
+  python3 - "$target" <<'PY'
+import json, os, pathlib, sys
+
+target = sys.argv[1]
+home = pathlib.Path.home()
+
+def load_json(path):
+    try:
+        return json.loads(path.read_text(errors="replace")) if path.exists() else {}
+    except Exception:
+        return {}
+
+kilo_auth = load_json(home / ".local/share/kilo/auth.json")
+kilo_sec = load_json(home / ".kilocode/secrets.json")
+kilo_ext = kilo_sec.get("kilo code.kilo-code") if isinstance(kilo_sec.get("kilo code.kilo-code"), dict) else {}
+codex_auth = load_json(home / ".codex/auth.json")
+claude_cfg = load_json(home / ".claude/settings.json")
+
+kilo_tok = (kilo_auth.get("kilo") or {}).get("access") or kilo_ext.get("kilocodeToken") or ""
+kilo_model = ""
+raw_cfg = kilo_ext.get("roo_cline_config_api_config")
+if raw_cfg:
+    try:
+        cfg = json.loads(raw_cfg) if isinstance(raw_cfg, str) else raw_cfg
+        active = cfg.get("currentApiConfigName", "default")
+        kilo_model = ((cfg.get("apiConfigs") or {}).get(active) or {}).get("kilocodeModel") or ""
+    except Exception:
+        pass
+
+if target == "kilo":
+    print(f"{os.environ.get('KILO_API_KEY') or kilo_tok}\t{kilo_model}")
+elif target == "gemini":
+    key = (
+        os.environ.get("GEMINI_API_KEY")
+        or os.environ.get("GOOGLE_API_KEY")
+        or (kilo_auth.get("google") or {}).get("key")
+        or kilo_ext.get("geminiApiKey")
+        or ""
+    )
+    print(f"{key}\tgemini-2.5-flash")
+elif target == "claude":
+    key = os.environ.get("ANTHROPIC_API_KEY") or ""
+    vertex = str((claude_cfg.get("env") or {}).get("CLAUDE_CODE_USE_VERTEX") or "")
+    if key:
+        print(f"direct\t{key}\tclaude-sonnet-4-5")
+    elif kilo_tok:
+        print(f"kilo\t{kilo_tok}\tanthropic/claude-sonnet-4.5")
+    else:
+        print(f"vertex:{vertex}\t\t")
+elif target == "codex":
+    key = os.environ.get("OPENAI_API_KEY") or codex_auth.get("OPENAI_API_KEY") or ""
+    oauth = (codex_auth.get("tokens") or {}).get("access_token") or ""
+    if key:
+        print(f"api\t{key}\tgpt-4o-mini")
+    elif oauth:
+        print(f"oauth\t{oauth}\tgpt-4o-mini")
+    else:
+        print("none\t\t")
+PY
+}
+
+# Interactive provider selection menu when --provider / AI_PROVIDER is not specified
+if [[ -z "${PROVIDER}" ]]; then
+  if [[ -t 0 ]]; then
+    echo "Select AI provider credentials to load from this system:"
+    echo "  1) kilo    — Kilo Gateway (chat via ai-gateway.kilo.ai/api/v1; embeddings via local Ollama if running)"
+    echo "  2) gemini  — Google Gemini API key (chat + text-embedding-004)"
+    echo "  3) claude  — Claude (ANTHROPIC_API_KEY, or Anthropic Claude routed via Kilo Gateway)"
+    echo "  4) codex   — OpenAI / Codex CLI auth (~/.codex/auth.json or OPENAI_API_KEY)"
+    echo "  5) ollama  — Local Ollama (http://127.0.0.1:11434/v1 — no API key needed)"
+    read -rp "Choice [1-5, default 1]: " choice
+    case "${choice:-1}" in
+      1|kilo)   PROVIDER="kilo" ;;
+      2|gemini) PROVIDER="gemini" ;;
+      3|claude) PROVIDER="claude" ;;
+      4|codex)  PROVIDER="codex" ;;
+      5|ollama) PROVIDER="ollama" ;;
+      *) echo "Invalid choice: ${choice}" >&2; exit 1 ;;
+    esac
+  else
+    PROVIDER="kilo"
+  fi
+fi
+
+# Configure Chat + Embedding endpoints cleanly (Spring AI 2.1.1 appends /chat/completions and /embeddings directly!)
+configure_ollama_embeddings_fallback() {
+  if port_open 127.0.0.1 11434; then
+    export OPENAI_EMBEDDING_BASE_URL="${OPENAI_EMBEDDING_BASE_URL:-http://127.0.0.1:11434/v1}"
+    export OPENAI_EMBEDDING_API_KEY="${OPENAI_EMBEDDING_API_KEY:-ollama}"
+    export OPENAI_EMBEDDING_MODEL="${OPENAI_EMBEDDING_MODEL:-mxbai-embed-large:latest}"
+    export EMBEDDING_DIMENSIONS="${EMBEDDING_DIMENSIONS:-1024}"
+    echo "[ai] Embeddings -> local Ollama (${OPENAI_EMBEDDING_MODEL}, dim=${EMBEDDING_DIMENSIONS})"
+  else
+    echo "[ai] WARNING: Selected chat provider has no /embeddings endpoint and Ollama (:11434) is not running." >&2
+    echo "     Resume uploads will fail unless you start Ollama (with mxbai-embed-large) or set OPENAI_EMBEDDING_* env vars." >&2
+  fi
+}
+
+case "${PROVIDER}" in
+  kilo)
+    IFS=$'\t' read -r TOKEN DETECTED_MODEL < <(read_cred kilo) || true
+    if [[ -z "${TOKEN:-}" ]]; then
+      echo "[ai] ERROR: No Kilo Gateway token found in KILO_API_KEY, ~/.local/share/kilo/auth.json, or ~/.kilocode/secrets.json." >&2
+      exit 1
+    fi
+    # Guard against removed upstream free model found in older local config
+    if [[ "${DETECTED_MODEL}" == "nvidia/nemotron-3-ultra-550b-a55b:free" || -z "${DETECTED_MODEL}" ]]; then
+      echo "[ai] Note: replacing unavailable/empty Kilo model '${DETECTED_MODEL:-none}' with active default 'nvidia/nemotron-3.5-lightning:free'."
+      DETECTED_MODEL="nvidia/nemotron-3.5-lightning:free"
+    fi
+    export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://ai-gateway.kilo.ai/api/v1}"
+    export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
+    export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
+    export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
+    unset TOKEN
+    echo "[ai] Chat -> Kilo Gateway (${OPENAI_CHAT_BASE_URL}, model=${OPENAI_CHAT_MODEL}, key=REDACTED)"
+    configure_ollama_embeddings_fallback
+    ;;
+
+  gemini)
+    IFS=$'\t' read -r TOKEN DETECTED_MODEL < <(read_cred gemini) || true
+    if [[ -z "${TOKEN:-}" ]]; then
+      echo "[ai] ERROR: No Gemini API key found (set GEMINI_API_KEY or configure google.key in ~/.local/share/kilo/auth.json)." >&2
+      exit 1
+    fi
+    export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}"
+    export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
+    export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
+    export OPENAI_EMBEDDING_BASE_URL="${OPENAI_EMBEDDING_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}"
+    export OPENAI_EMBEDDING_API_KEY="${OPENAI_EMBEDDING_API_KEY:-${TOKEN}}"
+    export OPENAI_EMBEDDING_MODEL="${OPENAI_EMBEDDING_MODEL:-text-embedding-004}"
+    export EMBEDDING_DIMENSIONS="${EMBEDDING_DIMENSIONS:-768}"
+    export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
+    unset TOKEN
+    echo "[ai] Chat -> Gemini OpenAI-compat (${OPENAI_CHAT_MODEL}, key=REDACTED)"
+    echo "[ai] Embeddings -> Gemini (${OPENAI_EMBEDDING_MODEL}, dim=${EMBEDDING_DIMENSIONS})"
+    ;;
+
+  claude)
+    IFS=$'\t' read -r MODE TOKEN DETECTED_MODEL < <(read_cred claude) || true
+    if [[ "${MODE}" == "direct" && -n "${TOKEN}" ]]; then
+      export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://api.anthropic.com/v1}"
+      export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
+      export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
+      export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
+      echo "[ai] Chat -> Anthropic API (${OPENAI_CHAT_MODEL}, key=REDACTED)"
+    elif [[ "${MODE}" == "kilo" && -n "${TOKEN}" ]]; then
+      export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://ai-gateway.kilo.ai/api/v1}"
+      export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
+      export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
+      export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
+      echo "[ai] Chat -> Claude via Kilo Gateway (${OPENAI_CHAT_MODEL}, key=REDACTED; Vertex-only ~/.claude/settings.json has no Anthropic API key)"
+    else
+      echo "[ai] ERROR: No ANTHROPIC_API_KEY or Kilo Gateway token found for Claude." >&2
+      exit 1
+    fi
+    unset TOKEN
+    configure_ollama_embeddings_fallback
+    ;;
+
+  codex)
+    IFS=$'\t' read -r MODE TOKEN DETECTED_MODEL < <(read_cred codex) || true
+    if [[ "${MODE}" == "none" || -z "${TOKEN}" ]]; then
+      echo "[ai] ERROR: No OpenAI/Codex credential found in OPENAI_API_KEY or ~/.codex/auth.json." >&2
+      exit 1
+    fi
+    if [[ "${MODE}" == "oauth" ]]; then
+      echo "[ai] WARNING: ~/.codex/auth.json holds a Codex OAuth token (not a standard OpenAI API billing key); OpenAI /v1 calls may return 401/403 unless OPENAI_API_KEY is set." >&2
+    fi
+    export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://api.openai.com/v1}"
+    export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
+    export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
+    export OPENAI_EMBEDDING_BASE_URL="${OPENAI_EMBEDDING_BASE_URL:-https://api.openai.com/v1}"
+    export OPENAI_EMBEDDING_API_KEY="${OPENAI_EMBEDDING_API_KEY:-${TOKEN}}"
+    export OPENAI_EMBEDDING_MODEL="${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}"
+    export EMBEDDING_DIMENSIONS="${EMBEDDING_DIMENSIONS:-1536}"
+    export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
+    unset TOKEN
+    echo "[ai] Chat + Embeddings -> OpenAI/Codex (${OPENAI_CHAT_MODEL}, key=REDACTED)"
+    ;;
+
+  ollama)
+    if ! port_open 127.0.0.1 11434; then
+      echo "[ai] ERROR: Local Ollama is not listening on 127.0.0.1:11434." >&2
+      exit 1
+    fi
+    export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-http://127.0.0.1:11434/v1}"
+    export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-ollama}"
+    export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}"
+    export OPENAI_EMBEDDING_BASE_URL="${OPENAI_EMBEDDING_BASE_URL:-http://127.0.0.1:11434/v1}"
+    export OPENAI_EMBEDDING_API_KEY="${OPENAI_EMBEDDING_API_KEY:-ollama}"
+    export OPENAI_EMBEDDING_MODEL="${OPENAI_EMBEDDING_MODEL:-mxbai-embed-large:latest}"
+    export EMBEDDING_DIMENSIONS="${EMBEDDING_DIMENSIONS:-1024}"
+    export OPENAI_API_KEY="${OPENAI_API_KEY:-ollama}"
+    echo "[ai] Chat + Embeddings -> Local Ollama (chat=${OPENAI_CHAT_MODEL}, embed=${OPENAI_EMBEDDING_MODEL}, dim=${EMBEDDING_DIMENSIONS})"
+    ;;
+
+  *)
+    echo "[ai] ERROR: Unknown provider '${PROVIDER}'. Use: kilo | gemini | claude | codex | ollama" >&2
+    exit 1
+    ;;
+esac
+
+# Database connection defaults (strictly port 5432 / resume_matcher)
+export DB_URL="${DB_URL:-jdbc:postgresql://localhost:5432/resume_matcher}"
+export DB_USER="${DB_USER:-postgres}"
+
 if port_open 127.0.0.1 5432; then
-  echo "[db] PostgreSQL already listening on 127.0.0.1:5432."
+  echo "[db] PostgreSQL already listening on 127.0.0.1:5432 (${DB_URL})."
 else
-  echo "[db] Starting PostgreSQL + pgvector via docker compose..."
+  echo "[db] Starting PostgreSQL + pgvector via docker compose (5432:5432)..."
   (cd "${ROOT_DIR}" && docker compose up -d)
   for _ in $(seq 1 30); do
     if port_open 127.0.0.1 5432; then
@@ -139,7 +281,6 @@ else
   fi
 fi
 
-# Prompt interactively if DB_PASSWORD is unset (never stored or echoed)
 if [[ -z "${DB_PASSWORD:-}" ]]; then
   if [[ -t 0 ]]; then
     read -rsp "[db] Enter DB_PASSWORD for user '${DB_USER}' (hidden): " DB_PASSWORD
@@ -165,14 +306,14 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# 2. Start Spring Boot backend (:8080)
+# Start Spring Boot backend (:8080) with DevTools hot reload
 echo "[backend] Starting Spring Boot on http://localhost:8080 (logs: logs/backend.log)..."
 (cd "${ROOT_DIR}" && ./mvnw spring-boot:run -B) >"${LOG_DIR}/backend.log" 2>&1 &
 BACKEND_PID=$!
 PIDS+=("${BACKEND_PID}")
 
 echo "[backend] Waiting for port 8080..."
-for i in $(seq 1 60); do
+for _ in $(seq 1 60); do
   if port_open 127.0.0.1 8080; then
     echo "[backend] Ready on http://localhost:8080"
     break
@@ -185,7 +326,7 @@ for i in $(seq 1 60); do
   sleep 1
 done
 
-# 3. Start React frontend (:5173) unless --backend-only
+# Start Vite React frontend (:5173) with HMR unless --backend-only
 if [[ "${BACKEND_ONLY}" == false ]]; then
   if [[ ! -d "${ROOT_DIR}/my-frontend/node_modules" ]]; then
     echo "[frontend] Installing npm dependencies..."
@@ -204,7 +345,6 @@ if [[ "${BACKEND_ONLY}" == false ]]; then
   done
 fi
 
-# 4. Optionally launch installed Qt 6 / QML desktop client
 if [[ "${WITH_DESKTOP}" == true ]]; then
   if command -v talentmatch-desktop >/dev/null 2>&1; then
     echo "[desktop] Launching talentmatch-desktop..."
@@ -217,10 +357,12 @@ fi
 
 echo
 echo "=== TalentMatch AI running locally ==="
-echo "  Backend API : http://localhost:8080"
+echo "  AI Provider : ${PROVIDER} (chat=${OPENAI_CHAT_MODEL}, embed=${OPENAI_EMBEDDING_MODEL:-unset})"
+echo "  Backend API : http://localhost:8080 (DevTools LiveReload :35729)"
 if [[ "${BACKEND_ONLY}" == false ]]; then
-  echo "  Web UI      : http://localhost:5173"
+  echo "  Web UI      : http://localhost:5173 (Vite HMR enabled)"
 fi
+echo "  Database    : ${DB_URL}"
 echo "  Logs        : ${LOG_DIR}/"
 echo "  Press Ctrl+C to stop all services."
 echo
