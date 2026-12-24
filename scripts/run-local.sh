@@ -348,7 +348,8 @@ fi
 if [[ "${WITH_DESKTOP}" == true ]]; then
   if command -v talentmatch-desktop >/dev/null 2>&1; then
     echo "[desktop] Launching talentmatch-desktop..."
-    talentmatch-desktop >"${LOG_DIR}/desktop.log" 2>&1 &
+    QT_QUICK_CONTROLS_STYLE="${QT_QUICK_CONTROLS_STYLE:-Fusion}" LC_ALL="${LC_ALL:-C.UTF-8}" \
+      talentmatch-desktop >"${LOG_DIR}/desktop.log" 2>&1 &
     PIDS+=("$!")
   else
     echo "[desktop] WARNING: talentmatch-desktop not found on PATH." >&2
