@@ -185,7 +185,7 @@ class ResumeControllerTest {
                 .skills(List.of("react", "typescript"))
                 .createdAt(Instant.parse("2026-02-01T00:00:00Z"))
                 .build();
-        when(candidateRepository.findAll()).thenReturn(List.of(older, newer));
+        when(candidateRepository.findAllWithSkills()).thenReturn(List.of(older, newer));
 
         List<CandidateSummary> summaries = controller.listResumes();
 

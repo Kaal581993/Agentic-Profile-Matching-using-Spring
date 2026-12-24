@@ -57,7 +57,7 @@ public class ResumeController {
 
     @GetMapping
     public List<CandidateSummary> listResumes() {
-        return candidateRepository.findAll().stream()
+        return candidateRepository.findAllWithSkills().stream()
                 .sorted(Comparator.comparing(
                         CandidateEntity::getCreatedAt,
                         Comparator.nullsLast(Comparator.reverseOrder())
