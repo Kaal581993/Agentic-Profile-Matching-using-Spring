@@ -105,14 +105,89 @@ public class ResumeIngestionService {
                 normalizedSkills
         );
 
-        // 7. Index chunks into both BM25 (Keyword) and pgvector (Semantic)
-        for (ResumeChunk chunk : chunks) {
-            keywordIndexPort.indexChunk(chunk);
+        // 7. Index chunks into both BM25 (Keyword) and pgvector (Semantic); roll back orphan DB row on failure
+        try {
+            for (ResumeChunk chunk : chunks) {
+                keywordIndexPort.indexChunk(chunk);
+            }
+            resumeVectorPort.indexChunks(chunks);
+        } catch (RuntimeException e) {
+            log.error("Indexing failed for candidate {} ({}); rolling back DB & BM25 entries", candidateId, safePath.getFileName(), e);
+            try {
+                keywordIndexPort.removeCandidate(candidateId);
+            } catch (RuntimeException ignored) {
+                // Best-effort cleanup
+            }
+            candidateRepository.deleteById(candidateId);
+            throw e;
         }
-        resumeVectorPort.indexChunks(chunks);
 
         log.info("Ingested candidate {} ({} chunks) from {}", candidateId, chunks.size(), safePath.getFileName());
         return true;
+    }
+
+    /**
+     * Rehydrates the in-memory Lucene BM25 index (and repairs missing/outdated vector chunks or
+     * date-range experience values) from persisted CandidateEntity records on startup.
+     */
+    public int rehydrateIndexes() {
+        List<CandidateEntity> candidates = candidateRepository.findAllWithSkills();
+        int rehydrated = 0;
+
+        for (CandidateEntity candidate : candidates) {
+            String filepath = candidate.getFilepath();
+            if (filepath == null || filepath.isBlank()) {
+                continue;
+            }
+            Path path = Path.of(filepath);
+            if (!Files.isRegularFile(path)) {
+                log.warn("Skipping index rehydration for {} — file missing: {}", candidate.getId(), filepath);
+                continue;
+            }
+            try {
+                ParsedResume parsed = documentParserPort.parse(path);
+                double computedYears = metaDataExtractor.extractYearsOfExperience(parsed.fullText());
+                double effectiveYears = Math.max(candidate.getTotalExperience(), computedYears);
+                List<String> normalizedSkills = extractNormalizedSkills(parsed.fullText());
+
+                boolean changed = false;
+                if (effectiveYears > candidate.getTotalExperience()) {
+                    candidate.setTotalExperience(effectiveYears);
+                    changed = true;
+                }
+                if (normalizedSkills.size() > (candidate.getSkills() == null ? 0 : candidate.getSkills().size())) {
+                    candidate.setSkills(new ArrayList<>(normalizedSkills));
+                    changed = true;
+                }
+                if (changed) {
+                    candidateRepository.save(candidate);
+                }
+
+                List<ResumeChunk> chunks = resumeSectionChunker.chunk(
+                        candidate.getId(),
+                        parsed.fullText(),
+                        effectiveYears,
+                        normalizedSkills
+                );
+
+                keywordIndexPort.removeCandidate(candidate.getId());
+                for (ResumeChunk chunk : chunks) {
+                    keywordIndexPort.indexChunk(chunk);
+                }
+                try {
+                    resumeVectorPort.indexChunks(chunks);
+                } catch (RuntimeException vecEx) {
+                    log.warn("Vector rehydration skipped for {} (embedding endpoint unavailable?): {}",
+                            candidate.getId(), vecEx.getMessage());
+                }
+                rehydrated++;
+            } catch (RuntimeException e) {
+                log.warn("Failed to rehydrate candidate {} from {}: {}", candidate.getId(), filepath, e.getMessage());
+            }
+        }
+
+        log.info("Rehydrated {} persisted candidate(s) into search indexes.", rehydrated);
+        return rehydrated;
     }
 
     /**
@@ -162,7 +237,7 @@ public class ResumeIngestionService {
             "spring boot", "spring-boot", "springboot", "spring ai", "micronaut",
             "react.js", "reactjs", "react",
             "node.js", "nodejs", "vue.js", "vuejs", "vue", "next.js", "nextjs", "express.js",
-            "kafka", "rabbitmq", "activemq",
+            "kafka", "rabbitmq", "rabbit mq", "rabbit-mq", "activemq", "active mq", "active-mq",
             "postgresql", "postgres", "mysql", "oracle", "mssql", "mongodb", "redis", "pgvector",
             "docker", "kubernetes", "k8s", "linux", "git", "maven", "gradle",
             "aws", "azure", "gcp", "terraform",

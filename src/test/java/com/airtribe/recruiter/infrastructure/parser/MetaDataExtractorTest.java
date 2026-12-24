@@ -27,6 +27,9 @@ class MetaDataExtractorTest {
         assertEquals("nodejs", extractor.normalizeSkill("Node.JS"));
         assertEquals("c++", extractor.normalizeSkill("C++"));
         assertEquals("c#", extractor.normalizeSkill("C#"));
+        assertEquals("activemq", extractor.normalizeSkill("Active MQ"));
+        assertEquals("rabbitmq", extractor.normalizeSkill("Rabbit MQ"));
+        assertEquals("spring boot", extractor.normalizeSkill("Springboot"));
     }
 
     @Test
@@ -35,5 +38,16 @@ class MetaDataExtractorTest {
         assertEquals(2.9, extractor.extractYearsOfExperience("Experience: 2.9 yrs backend"));
         assertEquals(5.0, extractor.extractYearsOfExperience("2 years in Python, 5 years in Java"));
         assertEquals(0.0, extractor.extractYearsOfExperience("Fresh graduate, eager to learn"));
+    }
+
+    @Test
+    void extractsMergedExperienceFromEmploymentDateRanges() {
+        String resume = """
+                eClinicalWorks · Jan 2022 – Mar 2024
+                Restolabs · Oct 2020 – Dec 2021
+                eZee Technosys · May 2019 – Dec 2019
+                """;
+        // 27 + 15 + 8 = 50 months = 4.2 years (no double counting)
+        assertEquals(4.2, extractor.extractYearsOfExperience(resume));
     }
 }

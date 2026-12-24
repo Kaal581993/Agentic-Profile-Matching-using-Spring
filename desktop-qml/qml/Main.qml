@@ -20,6 +20,7 @@ ApplicationWindow {
     property var selectedFileUrls: []
     property var resumeFeed: []
     property var candidates: []
+    property var traceFeed: []
     property string rankDeltaText: ""
 
     Component.onCompleted: {
@@ -113,6 +114,7 @@ ApplicationWindow {
                 }
                 errorText = ""
                 statusText = "Live API · session " + sessionId + " · " + mapped.length + " shortlisted"
+                refreshTraces()
             } else {
                 candidates = []
                 rankDeltaText = ""
@@ -121,6 +123,22 @@ ApplicationWindow {
             }
         }
         xhr.send(JSON.stringify({ jdText: jdText }))
+    }
+
+    function refreshTraces() {
+        if (!sessionId) {
+            traceFeed = []
+            return
+        }
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", backendUrl + "/api/sessions/" + encodeURIComponent(sessionId) + "/trace")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (xhr.status >= 200 && xhr.status < 300) {
+                traceFeed = JSON.parse(xhr.responseText)
+            }
+        }
+        xhr.send()
     }
 
     function uploadSelectedResumes() {
@@ -224,7 +242,7 @@ ApplicationWindow {
             Button {
                 text: "Traces & Evals"
                 highlighted: activeTab === "traces"
-                onClicked: activeTab = "traces"
+                onClicked: { activeTab = "traces"; win.refreshTraces() }
             }
             Item { Layout.fillWidth: true }
             Text {
@@ -531,9 +549,45 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 20
                 spacing: 12
-                Text { text: "Persistent Execution Traces & 26-Scenario Golden Eval Suite"; color: "#e8eef9"; font.pixelSize: 18; font.bold: true }
-                Text { text: "• Overall Pass Rate: 26 / 26 (100%)\n• Avg Recall@10: 1.00 (120-resume Round 1 benchmark < 500ms)\n• Grounding Verification: 100%\n• Decision Accuracy: 100%\n• Security Block Rate: 100%\n\nAudit Endpoint: GET /api/sessions/{sessionId}/trace"; color: "#6ee7b7"; font.pixelSize: 14 }
-                Item { Layout.fillHeight: true }
+                Text { text: "Live Execution Traces (" + win.traceFeed.length + " events)"; color: "#e8eef9"; font.pixelSize: 18; font.bold: true }
+                Text {
+                    visible: win.traceFeed.length === 0
+                    text: "Run a screening session to inspect persisted execution traces from GET /api/sessions/{sessionId}/trace."
+                    color: "#9fb0cc"; font.pixelSize: 13
+                }
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: 6
+                    model: win.traceFeed
+                    delegate: Rectangle {
+                        width: ListView.view.width
+                        implicitHeight: traceCol.implicitHeight + 14
+                        radius: 6
+                        color: "#0c111b"
+                        border.color: modelData.eventType === "ERROR" ? "#f43f5e" : "#28354d"
+                        ColumnLayout {
+                            id: traceCol
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 2
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: modelData.nodeName + " [" + modelData.eventType + "]"; color: modelData.eventType === "ERROR" ? "#fda4af" : "#6ee7b7"; font.bold: true; font.pixelSize: 12 }
+                                Item { Layout.fillWidth: true }
+                                Text { text: (modelData.durationMs || 0) + " ms"; color: "#9fb0cc"; font.pixelSize: 11 }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                visible: (modelData.errorMessage || modelData.outputSummary || "") !== ""
+                                text: modelData.errorMessage || modelData.outputSummary || ""
+                                color: "#c8d6ef"; font.pixelSize: 11
+                            }
+                        }
+                    }
+                }
             }
         }
     }

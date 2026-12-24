@@ -63,6 +63,7 @@ public class RecruitmentTools {
                         Do not invent skills or experience requirements that are not stated.
                         For scoringWeights, return non-negative decimal numbers that sum to 1.0
                         (default: mustHaveWeight=0.60, niceToHaveWeight=0.25, experienceWeight=0.15).
+                        Set maxExperience to null unless the job description explicitly specifies an upper bound.
                         """)
                 .user(sanitized.cleanText())
                 .call()

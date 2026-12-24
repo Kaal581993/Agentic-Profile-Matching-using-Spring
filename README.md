@@ -48,7 +48,7 @@ stateDiagram-v2
 | **Phase 3** | Spring AI `@Tool` Suite, Prompt Guard, Grounding Verifier | ✅ **Complete** | `PromptInjectionSanitizer`, `GroundingVerifierService`, `FileSystemTools`, `RagSearchTools`, `RecruitmentTools`, `ComparisonResult`, `CandidateEvaluationRepository`, and unit tests all pass. |
 | **Phase 4** | LangGraph4j StateGraph & Multi-Round Screening Pipeline | ✅ **Complete** | Event-driven tracing (`TraceEventListener`, `TracedNodeAction`), `PostgresCheckpointStore`, 3-round pipeline (`InitialScreenStage`, `DeepAnalysisStage`, `FinalDecisionStage`), `RankDeltaExplainerService`, all 6 nodes, `MatchingGraphConfig`, and unit tests pass. |
 | **Phase 5** | Chat API/CLI, Iterative Refinement, Rank Delta Explainer | ✅ **Complete** | REST/SSE `ChatController`, `TraceController`, `GlobalExceptionHandler`, `IntentRouterService`, `ChatSessionService`, `CliChatRunner` (`@Profile("cli")`), and unit tests pass. |
-| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ✅ **Complete** | 26-scenario `golden-eval-dataset.json`, `EvalMetricsCalculator`, `AgentEvalSuiteTest` (incl. 120-resume benchmark), `CandidateRepositoryQueryTest`, `GlobalExceptionHandlerTest`, expanded service tests (**145 / 145 PASS**), and `.github/workflows/ci-evals.yml`. |
+| **Phase 6** | 25+ Eval Suite, Boundary Tests, GitHub Actions CI Gate | ✅ **Complete** | 26-scenario `golden-eval-dataset.json`, `EvalMetricsCalculator`, `AgentEvalSuiteTest` (incl. 120-resume benchmark), `CandidateRepositoryQueryTest`, `GlobalExceptionHandlerTest`, expanded service tests (**148 / 148 PASS**), and `.github/workflows/ci-evals.yml`. |
 
 ---
 
@@ -68,7 +68,7 @@ Located under `src/main/java/com/airtribe/recruiter/entities/`:
 
 ### Final Submission Checklist
 - [x] Live 30 fps workflow screen recording captured at [`docs/workflow-demo.mp4`](docs/workflow-demo.mp4) with feature screenshots `01..08*.png`.
-- [x] Passing CI Golden Eval gate (`26 / 26`), **145 / 145** backend tests, and cross-platform [`v1.2.0` release](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0).
+- [x] Passing CI Golden Eval gate (`26 / 26`), **148 / 148** backend tests, and cross-platform [`v1.3.0` release](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.3.0).
 - [ ] Optional: configure `DB_PASSWORD` in untracked `.env.local` and run `./scripts/run-local.sh` for live end-to-end runs (chat defaults to free hosted Kilo Gateway Nemotron + local Ollama embeddings).
 
 ---
@@ -147,13 +147,13 @@ A lightweight native **Qt 6 Quick / QML** desktop application sharing the same S
 | **Windows** | `powershell -ExecutionPolicy Bypass -File .\desktop-qml\install-windows.ps1` | `%LOCALAPPDATA%\Programs\TalentMatchAI\talentmatch-desktop.exe` + Desktop shortcut |
 | **macOS** | `./desktop-qml/install-macos.sh` | `/Applications/TalentMatch AI.app` |
 
-### Packaging & Distribution ([`v1.2.0`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0))
+### Packaging & Distribution ([`v1.3.0`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.3.0))
 | Platform / Registry | Package Files | Install / Submit Command |
 | :--- | :--- | :--- |
-| **GitHub Releases** | [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) | [`v1.2.0`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.2.0) publishes Spring Boot JAR (`219.2 MB`), React bundle (`118.1 KB`), Linux binary, `.deb`, Windows `.zip` (`windeployqt`), macOS `.tar.gz`, `SHA256SUMS.txt`, `PKGBUILD`, and WinGet manifests |
-| **Debian / Ubuntu (`.deb`)** | [`packaging/debian/build-deb.sh`](packaging/debian/build-deb.sh) | `sudo apt install ./talentmatch-desktop_1.2.0_amd64.deb` |
+| **GitHub Releases** | [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) | [`v1.3.0`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/releases/tag/v1.3.0) publishes Spring Boot JAR (`219.2 MB`), React bundle (`115.9 KB`), Linux binary (`266.2 KB`), `.deb` (`54.3 KB`), Windows `.zip` (`38.2 MB`, `windeployqt`), macOS `.tar.gz` (`49.3 KB`), `SHA256SUMS.txt`, `PKGBUILD`, and WinGet manifests |
+| **Debian / Ubuntu (`.deb`)** | [`packaging/debian/build-deb.sh`](packaging/debian/build-deb.sh) | `sudo apt install ./talentmatch-desktop_1.3.0_amd64.deb` |
 | **Arch / Garuda (AUR)** | [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) | `cd packaging/aur && makepkg -si && makepkg --printsrcinfo > .SRCINFO` *(push to `ssh://aur@aur.archlinux.org/talentmatch-desktop-git.git` with your AUR SSH key)* |
-| **Windows (WinGet)** | [`packaging/winget/`](packaging/winget/) (`Kaal581993.TalentMatchAI`) | Real `v1.2.0` `InstallerSha256` already populated — submit PR to `microsoft/winget-pkgs` via `wingetcreate submit` |
+| **Windows (WinGet)** | [`packaging/winget/`](packaging/winget/) (`Kaal581993.TalentMatchAI`) | Real `v1.3.0` `InstallerSha256` already populated — submit PR to `microsoft/winget-pkgs` via `wingetcreate submit` |
 
 ### Garuda / Arch Linux AUR Package (`packaging/aur/PKGBUILD`)
 
@@ -178,9 +178,9 @@ cd aur-repo && git add PKGBUILD .SRCINFO && git commit -m "Initial upload: talen
 | :--- | :--- | :--- |
 | **Backend Eval Suite** | 26-scenario Golden Evals (`./mvnw test`) | **26 / 26 PASS** (`Recall@10 = 1.0`, Grounding `100%`, Decision `100%`, Security `100%`) |
 | **Backend Retrieval** | 120-resume Round 1 Lucene BM25 funnel | **Top 10 in `< 500 ms`** |
-| **Backend Unit Suite** | All unit + workflow + eval tests | **145 / 145 PASS** (CI green on JDK 21) |
+| **Backend Unit Suite** | All unit + workflow + eval tests | **148 / 148 PASS** (CI green on JDK 21) |
 | **QML Desktop Binary** | Compiled native Linux executable (`Qt 6.12.1`) | **203 KB** (`~/.local/bin/talentmatch-desktop`) |
-| **Release CI Matrix** | GitHub Actions `desktop-release.yml` ([`v1.2.0` run `51298142996`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/actions/runs/51298142996)) | **JAR ✅ · React ✅ · Linux + `.deb` ✅ · Windows `.zip` ✅ · macOS `.app` ✅** |
+| **Release CI Matrix** | GitHub Actions `desktop-release.yml` ([`v1.3.0` run `51594078258`](https://github.com/Kaal581993/Agentic-Profile-Matching-using-Spring/actions/runs/51594078258)) | **JAR ✅ · React ✅ · Linux + `.deb` ✅ · Windows `.zip` ✅ · macOS `.app` ✅** |
 
 ### Awesome-List Submission Template
 A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-agent-app`)** is included at [`docs/AWESOME_LIST_PR.md`](docs/AWESOME_LIST_PR.md).
@@ -208,12 +208,13 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 ### Useful Commands
 ```bash
 # One-command local startup (PostgreSQL :5432 + Spring Boot :8080 + React :5173)
-# Interactive provider menu: kilo | gemini | claude | codex | ollama (reads system creds dynamically)
+# Interactive provider menu (strict native credential isolation):
+#   gemini/claude/codex read ONLY native env/app credentials; ONLY provider=kilo reads Kilo credentials
 ./scripts/run-local.sh                     # Interactive choice + DB + Backend + Frontend
-./scripts/run-local.sh --provider=kilo     # Kilo Gateway chat + local Ollama mxbai-embed-large
-./scripts/run-local.sh --provider=gemini   # Gemini chat + local Ollama mxbai-embed-large (fallback: gemini-embedding-001)
-./scripts/run-local.sh --provider=claude   # Claude (ANTHROPIC_API_KEY or via Kilo Gateway)
-./scripts/run-local.sh --provider=codex    # OpenAI / ~/.codex/auth.json
+./scripts/run-local.sh --provider=kilo     # Kilo Gateway chat (Nemotron free) + local Ollama mxbai-embed-large
+./scripts/run-local.sh --provider=gemini   # Native GEMINI_API_KEY (gemini-3.5-flash-lite) + local Ollama mxbai-embed-large (fallback: gemini-embedding-001)
+./scripts/run-local.sh --provider=claude   # Native ANTHROPIC_API_KEY only
+./scripts/run-local.sh --provider=codex    # Native OPENAI_API_KEY / ~/.codex/auth.json
 ./scripts/run-local.sh --provider=ollama   # 100% local Ollama (no API key needed)
 ./scripts/run-local.sh --with-desktop      # Also launch installed Qt6/QML desktop app
 ./scripts/run-local.sh --backend-only      # DB + Backend only

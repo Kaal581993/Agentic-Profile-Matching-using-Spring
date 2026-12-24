@@ -5,7 +5,12 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Month;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -19,8 +24,26 @@ public class MetaDataExtractor {
             "(\\d+(?:\\.\\d+)?)\\s*\\+?\\s*(?:years?|yrs?)\\b",
             Pattern.CASE_INSENSITIVE
     );
-    // This regex matches years of experience with
-    //  optional "+" and "year" suffix
+
+    // Pre-compiled regex for employment date ranges (e.g., "May 2019 – Dec 2019", "Jan 2022 - Present", "Jan 2022 to Mar 2024")
+    private static final Pattern DATE_RANGE_PATTERN = Pattern.compile(
+            "\\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\s+(19\\d{2}|20\\d{2})(?:\\s*[\\u2013\\u2014\\-]\\s*|\\s+to\\s+)((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\s+(?:19\\d{2}|20\\d{2})|present|current|now)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern MONTH_YEAR_PATTERN = Pattern.compile(
+            "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\s+(19\\d{2}|20\\d{2})",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Map<String, Month> MONTHS = Map.ofEntries(
+            Map.entry("jan", Month.JANUARY), Map.entry("feb", Month.FEBRUARY),
+            Map.entry("mar", Month.MARCH), Map.entry("apr", Month.APRIL),
+            Map.entry("may", Month.MAY), Map.entry("jun", Month.JUNE),
+            Map.entry("jul", Month.JULY), Map.entry("aug", Month.AUGUST),
+            Map.entry("sep", Month.SEPTEMBER), Map.entry("oct", Month.OCTOBER),
+            Map.entry("nov", Month.NOVEMBER), Map.entry("dec", Month.DECEMBER)
+    );
 
     // Explicit alias table for common punctuation / naming variants
     private static final Map<String, String> SKILL_ALIASES = Map.ofEntries(
@@ -34,6 +57,10 @@ public class MetaDataExtractor {
             Map.entry("express.js", "expressjs"),
             Map.entry("spring-boot", "spring boot"),
             Map.entry("springboot", "spring boot"),
+            Map.entry("active mq", "activemq"),
+            Map.entry("active-mq", "activemq"),
+            Map.entry("rabbit mq", "rabbitmq"),
+            Map.entry("rabbit-mq", "rabbitmq"),
             Map.entry("postgresql", "postgres"),
             Map.entry("k8s", "kubernetes")
     );
@@ -112,6 +139,70 @@ public class MetaDataExtractor {
             }
         }
 
-        return maxYears;
+        return Math.max(maxYears, computeExperienceFromDateRanges(text));
+    }
+
+    private double computeExperienceFromDateRanges(String text) {
+        YearMonth now = YearMonth.now();
+        List<YearMonth[]> intervals = new ArrayList<>();
+        Matcher matcher = DATE_RANGE_PATTERN.matcher(text);
+
+        while (matcher.find()) {
+            YearMonth start = parseMonthYear(matcher.group(1), matcher.group(2));
+            String endRaw = matcher.group(3).trim().toLowerCase(Locale.ROOT);
+            YearMonth end;
+            if (endRaw.equals("present") || endRaw.equals("current") || endRaw.equals("now")) {
+                end = now;
+            } else {
+                Matcher endMatcher = MONTH_YEAR_PATTERN.matcher(endRaw);
+                if (!endMatcher.find()) {
+                    continue;
+                }
+                end = parseMonthYear(endMatcher.group(1), endMatcher.group(2));
+            }
+            if (start != null && end != null && !end.isBefore(start) && !start.isAfter(now)) {
+                YearMonth clampedEnd = end.isAfter(now) ? now : end;
+                intervals.add(new YearMonth[]{start, clampedEnd});
+            }
+        }
+
+        if (intervals.isEmpty()) {
+            return 0.0;
+        }
+
+        intervals.sort(Comparator.comparing((YearMonth[] r) -> r[0]).thenComparing(r -> r[1]));
+        List<YearMonth[]> merged = new ArrayList<>();
+        for (YearMonth[] interval : intervals) {
+            if (merged.isEmpty()) {
+                merged.add(interval);
+            } else {
+                YearMonth[] last = merged.get(merged.size() - 1);
+                if (!interval[0].isAfter(last[1].plusMonths(1))) {
+                    if (interval[1].isAfter(last[1])) {
+                        last[1] = interval[1];
+                    }
+                } else {
+                    merged.add(interval);
+                }
+            }
+        }
+
+        long totalMonths = 0;
+        for (YearMonth[] span : merged) {
+            totalMonths += (span[1].getYear() - span[0].getYear()) * 12L
+                    + (span[1].getMonthValue() - span[0].getMonthValue()) + 1L;
+        }
+
+        double years = Math.round((totalMonths / 12.0) * 10.0) / 10.0;
+        return Math.min(60.0, years);
+    }
+
+    private YearMonth parseMonthYear(String monthToken, String yearToken) {
+        String key = monthToken.trim().toLowerCase(Locale.ROOT).substring(0, 3);
+        Month month = MONTHS.get(key);
+        if (month == null) {
+            return null;
+        }
+        return YearMonth.of(Integer.parseInt(yearToken), month);
     }
 }

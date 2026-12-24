@@ -177,6 +177,53 @@ class ResumeIngestionServiceTest {
                 .hasMessageContaining("Failed to list directory");
     }
 
+    @Test
+    void ingestFile_vectorIndexingFailure_rollsBackOrphanCandidateAndBm25() throws Exception {
+        // Arrange
+        String text = "Summary\n4 years Java, Active MQ, Rabbit MQ";
+        stubParsed(writeResume("rollback.txt", text), text, Map.of());
+        when(candidateRepository.existsByRawTextHash(any())).thenReturn(false);
+        stubSaveAssigningId("cand-rollback-1");
+        org.mockito.Mockito.doThrow(new RuntimeException("Embedding 404"))
+                .when(vectorIndex).indexChunks(anyList());
+
+        // Act / Assert
+        assertThatThrownBy(() -> service.ingestFile("rollback.txt"))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("Embedding 404");
+        verify(keywordIndex).removeCandidate("cand-rollback-1");
+        verify(candidateRepository).deleteById("cand-rollback-1");
+    }
+
+    @Test
+    void rehydrateIndexes_warmsBm25AndUpdatesExperienceFromDateRanges() throws Exception {
+        // Arrange
+        String text = "Experience\nJan 2022 – Mar 2024 Java, Active MQ, Rabbit MQ";
+        Path file = writeResume("persisted.txt", text);
+        CandidateEntity existing = CandidateEntity.builder()
+                .id("cand-persisted-1")
+                .name("Persisted")
+                .filepath(file.toString())
+                .rawTextHash("hash-1")
+                .totalExperience(0.0)
+                .skills(new java.util.ArrayList<>(java.util.List.of("java")))
+                .build();
+        when(candidateRepository.findAllWithSkills()).thenReturn(java.util.List.of(existing));
+        when(parser.parse(file)).thenReturn(new ParsedResume(file.toString(), text, Map.of()));
+
+        // Act
+        int count = service.rehydrateIndexes();
+
+        // Assert
+        assertThat(count).isEqualTo(1);
+        assertThat(existing.getTotalExperience()).isGreaterThanOrEqualTo(2.0);
+        assertThat(existing.getSkills()).contains("java", "activemq", "rabbitmq");
+        verify(candidateRepository).save(existing);
+        verify(keywordIndex).removeCandidate("cand-persisted-1");
+        verify(keywordIndex, atLeastOnce()).indexChunk(any());
+        verify(vectorIndex, times(1)).indexChunks(anyList());
+    }
+
     // ---- compact test fixtures ----
 
     private Path writeResume(String name, String content) throws Exception {

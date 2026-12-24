@@ -9,8 +9,10 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 public class PgVectorAdapter implements ResumeVectorPort {
@@ -29,7 +31,8 @@ public class PgVectorAdapter implements ResumeVectorPort {
 
         List<Document> documents = chunks.stream()
             .map(chunk -> Document.builder()
-                .id(chunk.chunkId())
+                // PgVectorStore requires a UUID id column; derive it deterministically from chunkId for idempotent upserts
+                .id(UUID.nameUUIDFromBytes(chunk.chunkId().getBytes(StandardCharsets.UTF_8)).toString())
                 .text(chunk.text())
                 .metadata(Map.of(
                     "candidate_id", chunk.candidateId(),
