@@ -158,15 +158,12 @@ configure_ollama_embeddings_fallback() {
 case "${PROVIDER}" in
   kilo)
     IFS=$'\t' read -r TOKEN DETECTED_MODEL < <(read_cred kilo) || true
-    if [[ -z "${TOKEN:-}" ]]; then
-      echo "[ai] ERROR: No Kilo Gateway token found in KILO_API_KEY, ~/.local/share/kilo/auth.json, or ~/.kilocode/secrets.json." >&2
-      exit 1
-    fi
     # Guard against removed upstream free model found in older local config
     if [[ "${DETECTED_MODEL}" == "nvidia/nemotron-3-ultra-550b-a55b:free" || -z "${DETECTED_MODEL}" ]]; then
-      echo "[ai] Note: replacing unavailable/empty Kilo model '${DETECTED_MODEL:-none}' with active default 'nvidia/nemotron-3.5-lightning:free'."
-      DETECTED_MODEL="nvidia/nemotron-3.5-lightning:free"
+      echo "[ai] Note: replacing unavailable/empty Kilo model '${DETECTED_MODEL:-none}' with verified free model 'nvidia/nemotron-3.5-super-vl:free'."
+      DETECTED_MODEL="nvidia/nemotron-3.5-super-vl:free"
     fi
+    TOKEN="${TOKEN:-free-tier}"
     export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://ai-gateway.kilo.ai/api/v1}"
     export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
     export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"

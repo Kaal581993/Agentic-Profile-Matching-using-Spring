@@ -188,6 +188,8 @@ A ready-to-submit PR description adapted for **TalentMatch AI (`resume-matching-
 
 ## Getting Started (Local Development)
 
+- **Default Hosted LLM (Zero Secret Committed):** `application.properties` defaults chat to **Kilo Gateway** (`https://ai-gateway.kilo.ai/api/v1`) with **`nvidia/nemotron-3.5-super-vl:free`** (verified returning clean structured JSON — `nvidia/nemotron-3-ultra-550b-a55b:free` currently returns HTTP `404` upstream at Nvidia) and embeddings to local Ollama `mxbai-embed-large:latest` (`1024`-dim). Override any value via env vars or untracked `.env.local`.
+
 ### Prerequisites
 - Java 21+ (`JAVA_HOME` configured — required by `langgraph4j-core 2.0.0-beta3`)
 - Node.js 20+ & npm (for `my-frontend/`)
