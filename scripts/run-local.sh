@@ -3,6 +3,7 @@ set -euo pipefail
 
 # One-command local launcher for TalentMatch AI (PostgreSQL :5432 + Spring Boot :8080 + React :5173 + optional QML desktop)
 # Lets you choose between Kilo Gateway, Gemini, Claude, Codex/OpenAI, or local Ollama credentials dynamically.
+# Strict credential isolation: gemini/claude/codex read ONLY native env/app credentials; ONLY provider=kilo reads Kilo credentials.
 # NEVER hardcodes, prints, or commits any secret API key or password.
 #
 # Usage:
@@ -89,21 +90,15 @@ if raw_cfg:
 if target == "kilo":
     print(f"{os.environ.get('KILO_API_KEY') or kilo_tok}\t{kilo_model}")
 elif target == "gemini":
-    key = (
-        os.environ.get("GEMINI_API_KEY")
-        or os.environ.get("GOOGLE_API_KEY")
-        or (kilo_auth.get("google") or {}).get("key")
-        or kilo_ext.get("geminiApiKey")
-        or ""
-    )
-    print(f"{key}\tgemini-2.5-flash")
+    # Strict native-only lookup: env vars only (no Kilo auth.json / kilocode fallback)
+    key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
+    print(f"{key}\tgemini-3.5-flash-lite")
 elif target == "claude":
+    # Strict native-only lookup: ANTHROPIC_API_KEY only (no Kilo Gateway fallback)
     key = os.environ.get("ANTHROPIC_API_KEY") or ""
     vertex = str((claude_cfg.get("env") or {}).get("CLAUDE_CODE_USE_VERTEX") or "")
     if key:
         print(f"direct\t{key}\tclaude-sonnet-4-5")
-    elif kilo_tok:
-        print(f"kilo\t{kilo_tok}\tanthropic/claude-sonnet-4.5")
     else:
         print(f"vertex:{vertex}\t\t")
 elif target == "codex":
@@ -122,10 +117,10 @@ PY
 if [[ -z "${PROVIDER}" ]]; then
   if [[ -t 0 ]]; then
     echo "Select AI provider credentials to load from this system:"
-    echo "  1) kilo    — Kilo Gateway (chat via ai-gateway.kilo.ai/api/v1; embeddings via local Ollama if running)"
-    echo "  2) gemini  — Google Gemini API key (chat via Gemini; embeddings via local Ollama if running)"
-    echo "  3) claude  — Claude (ANTHROPIC_API_KEY, or Anthropic Claude routed via Kilo Gateway)"
-    echo "  4) codex   — OpenAI / Codex CLI auth (~/.codex/auth.json or OPENAI_API_KEY)"
+    echo "  1) kilo    — Kilo Gateway only (free models like Nemotron; embeddings via local Ollama if running)"
+    echo "  2) gemini  — Native Google Gemini API key (GEMINI_API_KEY / GOOGLE_API_KEY; model: gemini-3.5-flash-lite)"
+    echo "  3) claude  — Native Anthropic API key (ANTHROPIC_API_KEY)"
+    echo "  4) codex   — Native OpenAI / Codex CLI auth (OPENAI_API_KEY or ~/.codex/auth.json)"
     echo "  5) ollama  — Local Ollama (http://127.0.0.1:11434/v1 — no API key needed)"
     read -rp "Choice [1-5, default 1]: " choice
     case "${choice:-1}" in
@@ -176,7 +171,8 @@ case "${PROVIDER}" in
   gemini)
     IFS=$'\t' read -r TOKEN DETECTED_MODEL < <(read_cred gemini) || true
     if [[ -z "${TOKEN:-}" ]]; then
-      echo "[ai] ERROR: No Gemini API key found (set GEMINI_API_KEY or configure google.key in ~/.local/share/kilo/auth.json)." >&2
+      echo "[ai] ERROR: No native Gemini API key found. Export GEMINI_API_KEY (or add GEMINI_API_KEY=... to untracked .env.local)." >&2
+      echo "     (Kilo credentials are no longer used when --provider=gemini is selected.)" >&2
       exit 1
     fi
     export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}"
@@ -204,15 +200,14 @@ case "${PROVIDER}" in
       export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
       export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
       export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
-      echo "[ai] Chat -> Anthropic API (${OPENAI_CHAT_MODEL}, key=REDACTED)"
-    elif [[ "${MODE}" == "kilo" && -n "${TOKEN}" ]]; then
-      export OPENAI_CHAT_BASE_URL="${OPENAI_CHAT_BASE_URL:-https://ai-gateway.kilo.ai/api/v1}"
-      export OPENAI_CHAT_API_KEY="${OPENAI_CHAT_API_KEY:-${TOKEN}}"
-      export OPENAI_CHAT_MODEL="${OPENAI_CHAT_MODEL:-${DETECTED_MODEL}}"
-      export OPENAI_API_KEY="${OPENAI_API_KEY:-${TOKEN}}"
-      echo "[ai] Chat -> Claude via Kilo Gateway (${OPENAI_CHAT_MODEL}, key=REDACTED; Vertex-only ~/.claude/settings.json has no Anthropic API key)"
+      echo "[ai] Chat -> Native Anthropic API (${OPENAI_CHAT_MODEL}, key=REDACTED)"
     else
-      echo "[ai] ERROR: No ANTHROPIC_API_KEY or Kilo Gateway token found for Claude." >&2
+      if [[ "${MODE}" == "vertex:1" || "${MODE}" == "vertex:true" ]]; then
+        echo "[ai] ERROR: Native ~/.claude/settings.json is configured for Google Vertex AI (no direct ANTHROPIC_API_KEY)." >&2
+      else
+        echo "[ai] ERROR: No native ANTHROPIC_API_KEY found." >&2
+      fi
+      echo "     Export ANTHROPIC_API_KEY (or add it to .env.local), or explicitly choose --provider=kilo to route via Kilo Gateway." >&2
       exit 1
     fi
     unset TOKEN

@@ -86,7 +86,7 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 | `/candidates/$candidateId` | Candidate Deep Dive | **Flow 5** (`BORDERLINE` coaching, verified/unverified quote citations, 5 interview questions) |
 | `/traces` | Persistent Audit Traces & Golden Evals | Review Gap #2 (`execution_traces` stream) & Gap #4 (26/26 eval suite) |
 
-*(Connects automatically to Spring Boot on `http://localhost:8080/api/*` via Vite dev proxy, with clearly labeled **Demo Mode** fallback when the backend is offline.)*
+*(Connects directly to Spring Boot on `http://localhost:8080/api/*` via Vite dev proxy; surfaces real HTTP/RFC-7807 backend errors with no fabricated Demo Mode shortlist.)*
 
 ### Resume Ingestion REST Endpoints (`ResumeController`)
 | Method & Path | Purpose |
@@ -136,7 +136,7 @@ All components follow the **`rafce`** arrow-function export pattern, strict end-
 
 ## Cross-Platform Desktop Client (`desktop-qml/` — Qt 6 / QML)
 
-A lightweight native **Qt 6 Quick / QML** desktop application sharing the same Spring Boot REST API (`/api/sessions`, `/api/resumes/upload`, `/api/resumes/text`, `/api/sessions/{id}/trace`) with an **Add Resumes** tab (native `FileDialog` + paste-text form) and Demo Mode fallback.
+A lightweight native **Qt 6 Quick / QML** desktop application sharing the same Spring Boot REST API (`/api/sessions`, `/api/resumes`, `/api/resumes/upload`, `/api/resumes/text`, `/api/sessions/{id}/trace`) with an **Add Resumes** tab (native `FileDialog` + paste-text form) and real backend error banners (no Demo Mode shortlist).
 
 - **Local Linux Install (Verified):** Built natively with **Qt 6.12.1 + CMake** → **203 KB** executable installed at `~/.local/bin/talentmatch-desktop` with desktop launcher entry.
 - **Prebuilt Binaries (Linux, Windows `.exe` + DLLs, macOS `.app`):** [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) automatically builds and uploads downloadable artifacts for all three operating systems (Qt `6.10.*` for macOS AGL compatibility + `windeployqt` on `windows-latest`).

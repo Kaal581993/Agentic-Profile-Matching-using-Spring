@@ -12,30 +12,68 @@ ApplicationWindow {
     color: "#0c111b"
 
     property string backendUrl: "http://localhost:8080"
-    property string statusText: "Demo Mode (connect Spring Boot on :8080 for live runs)"
-    property string sessionId: "demo-session-2026"
+    property string statusText: "Connecting to " + backendUrl + "..."
+    property string errorText: ""
+    property string sessionId: ""
     property string activeTab: "screening"
-    property int corpusCount: 120
+    property int corpusCount: 0
     property var selectedFileUrls: []
-    property var resumeFeed: [
-        { name: "John Patel", info: "4.5 yrs · React, TypeScript, GraphQL, Docker" },
-        { name: "Jane Chen", info: "5.2 yrs · Next.js, GraphQL, AWS, TypeScript" },
-        { name: "Sarah Khan", info: "3.1 yrs · React, CSS, Accessibility" },
-        { name: "Marcus Lee", info: "2.9 yrs · React, HTML, CSS" }
-    ]
-    property var candidates: [
-        { id: "john-patel", name: "John Patel", decision: "HIRE", score: "0.892", mustHave: "100%", exp: "4.5 yrs", quote: "Architected React 18 and strict TypeScript analytics portal serving 180k MAU." },
-        { id: "jane-chen", name: "Jane Chen", decision: "HIRE", score: "0.850", mustHave: "75%", exp: "5.2 yrs", quote: "Built Next.js + GraphQL storefront deployed on AWS ECS reducing LCP to 1.6s." },
-        { id: "sarah-khan", name: "Sarah Khan", decision: "BORDERLINE", score: "0.683", mustHave: "75%", exp: "3.1 yrs", quote: "Developed accessible React design system adopted by 6 product squads." },
-        { id: "marcus-lee", name: "Marcus Lee", decision: "NO_HIRE", score: "0.495", mustHave: "50%", exp: "2.9 yrs", quote: "Built marketing landing pages and interactive React widgets for 2.9 years." }
-    ]
+    property var resumeFeed: []
+    property var candidates: []
+    property string rankDeltaText: ""
+
+    Component.onCompleted: {
+        refreshResumes()
+    }
 
     function fileNameFromUrl(urlStr) {
         var idx = urlStr.lastIndexOf("/")
         return idx >= 0 ? decodeURIComponent(urlStr.substring(idx + 1)) : urlStr
     }
 
+    function extractErrorMessage(xhr) {
+        if (xhr.status === 0) {
+            return "Cannot reach backend at " + backendUrl + " (is Spring Boot running on :8080?)"
+        }
+        try {
+            var body = JSON.parse(xhr.responseText)
+            if (body && body.detail) return "HTTP " + xhr.status + ": " + body.detail
+            if (body && body.message) return "HTTP " + xhr.status + ": " + body.message
+            if (body && body.title) return "HTTP " + xhr.status + ": " + body.title
+        } catch (e) {}
+        return "HTTP " + xhr.status + (xhr.responseText ? ": " + xhr.responseText.slice(0, 200) : "")
+    }
+
+    function refreshResumes() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", backendUrl + "/api/resumes")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (xhr.status >= 200 && xhr.status < 300) {
+                var list = JSON.parse(xhr.responseText)
+                corpusCount = list.length
+                var feed = []
+                for (var i = 0; i < list.length; i++) {
+                    var item = list[i]
+                    var skillsStr = (item.skills && item.skills.length > 0) ? item.skills.join(", ") : "no extracted skills"
+                    feed.push({
+                        name: item.name || item.id,
+                        info: (item.totalExperience || 0) + " yrs · " + skillsStr
+                    })
+                }
+                resumeFeed = feed
+                errorText = ""
+                statusText = "Live Spring API connected · " + corpusCount + " resume(s) indexed"
+            } else {
+                errorText = extractErrorMessage(xhr)
+                statusText = "Error loading resumes (" + (xhr.status || "offline") + ")"
+            }
+        }
+        xhr.send()
+    }
+
     function runScreening(jdText) {
+        errorText = ""
         statusText = "Calling " + backendUrl + "/api/sessions..."
         var xhr = new XMLHttpRequest()
         xhr.open("POST", backendUrl + "/api/sessions")
@@ -44,10 +82,42 @@ ApplicationWindow {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
             if (xhr.status >= 200 && xhr.status < 300) {
                 var data = JSON.parse(xhr.responseText)
-                sessionId = data.sessionId || sessionId
-                statusText = "Live Spring API connected · session " + sessionId
+                sessionId = data.sessionId || ""
+                var report = data.report || {}
+                var evals = report.evaluations || []
+                var mapped = []
+                for (var i = 0; i < evals.length; i++) {
+                    var ev = evals[i]
+                    var quote = ""
+                    if (ev.citations && ev.citations.length > 0 && ev.citations[0].quote) {
+                        quote = ev.citations[0].quote
+                    } else if (ev.strengths && ev.strengths.length > 0) {
+                        quote = ev.strengths[0]
+                    } else {
+                        quote = "No verified quote returned."
+                    }
+                    mapped.push({
+                        id: ev.candidateId || "",
+                        name: ev.candidateName || ev.candidateId || "Unknown",
+                        decision: ev.recommendation || "NO_HIRE",
+                        score: typeof ev.weightedScore === "number" ? ev.weightedScore.toFixed(3) : "0.000",
+                        mustHave: typeof ev.mustHaveMatchRatio === "number" ? Math.round(ev.mustHaveMatchRatio * 100) + "%" : "0%",
+                        exp: typeof ev.yearsOfExperience === "number" ? ev.yearsOfExperience.toFixed(1) + " yrs" : "0.0 yrs",
+                        quote: quote
+                    })
+                }
+                candidates = mapped
+                rankDeltaText = report.rankDeltaExplanation || data.reply || ""
+                if (typeof report.totalScreened === "number") {
+                    corpusCount = report.totalScreened
+                }
+                errorText = ""
+                statusText = "Live API · session " + sessionId + " · " + mapped.length + " shortlisted"
             } else {
-                statusText = "Backend offline — showing deterministic Demo Mode shortlist"
+                candidates = []
+                rankDeltaText = ""
+                errorText = extractErrorMessage(xhr)
+                statusText = "Screening failed (" + (xhr.status || "offline") + ")"
             }
         }
         xhr.send(JSON.stringify({ jdText: jdText }))
@@ -58,15 +128,18 @@ ApplicationWindow {
             statusText = "Pick at least one .pdf, .docx, .txt, or .md file first."
             return
         }
+        errorText = ""
         statusText = "Uploading " + selectedFileUrls.length + " resume(s)..."
         resumeUploader.uploadFiles(backendUrl, selectedFileUrls)
     }
 
     function submitTextResume(name, content) {
         if (name.trim().length < 2 || content.trim().length < 20) {
-            statusText = "Enter a candidate name and at least 20 characters of resume text."
+            errorText = "Enter a candidate name (2+ chars) and at least 20 characters of resume text."
+            statusText = "Validation error"
             return
         }
+        errorText = ""
         statusText = "Sending text resume to " + backendUrl + "/api/resumes/text..."
         var xhr = new XMLHttpRequest()
         xhr.open("POST", backendUrl + "/api/resumes/text")
@@ -75,20 +148,15 @@ ApplicationWindow {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
             if (xhr.status >= 200 && xhr.status < 300) {
                 var report = JSON.parse(xhr.responseText)
-                corpusCount += (report.ingestedCount || 0)
                 statusText = "Live API: ingested " + report.ingestedCount + ", skipped " + report.skippedDuplicatesCount + ", failed " + report.failedCount
-                var next = resumeFeed.slice(0)
-                next.unshift({ name: name.trim(), info: "Ingested via Live API" })
-                resumeFeed = next
+                errorText = ""
+                pasteNameField.text = ""
+                pasteContentArea.text = ""
+                refreshResumes()
             } else {
-                corpusCount += 1
-                var demoNext = resumeFeed.slice(0)
-                demoNext.unshift({ name: name.trim(), info: "Added in Demo Mode (start backend :8080 for pgvector)" })
-                resumeFeed = demoNext
-                statusText = "Demo Mode: added \"" + name.trim() + "\" to local corpus (" + corpusCount + ")"
+                errorText = extractErrorMessage(xhr)
+                statusText = "Text resume upload failed (" + (xhr.status || "offline") + ")"
             }
-            pasteNameField.text = ""
-            pasteContentArea.text = ""
         }
         xhr.send(JSON.stringify({ name: name.trim(), content: content.trim() }))
     }
@@ -98,22 +166,12 @@ ApplicationWindow {
         function onUploadFinished(success, message) {
             if (success) {
                 var report = JSON.parse(message)
-                corpusCount += (report.ingestedCount || 0)
                 statusText = "Live API: ingested " + report.ingestedCount + ", skipped " + report.skippedDuplicatesCount + ", failed " + report.failedCount
-                var next = resumeFeed.slice(0)
-                for (var i = 0; i < selectedFileUrls.length; i++) {
-                    next.unshift({ name: fileNameFromUrl(selectedFileUrls[i]), info: "Uploaded to Spring Boot API" })
-                }
-                resumeFeed = next
+                errorText = ""
+                refreshResumes()
             } else {
-                var added = selectedFileUrls.length
-                corpusCount += added
-                var demoNext = resumeFeed.slice(0)
-                for (var j = 0; j < selectedFileUrls.length; j++) {
-                    demoNext.unshift({ name: fileNameFromUrl(selectedFileUrls[j]), info: "Queued in Demo Mode (backend offline)" })
-                }
-                resumeFeed = demoNext
-                statusText = "Demo Mode: queued " + added + " file(s) locally (corpus " + corpusCount + ")"
+                errorText = "Upload failed: " + message
+                statusText = "Resume upload failed"
             }
             selectedFileUrls = []
         }
@@ -171,7 +229,7 @@ ApplicationWindow {
             Item { Layout.fillWidth: true }
             Text {
                 text: statusText
-                color: "#9fb0cc"
+                color: win.errorText !== "" ? "#fda4af" : "#9fb0cc"
                 font.pixelSize: 12
                 elide: Text.ElideRight
             }
@@ -182,6 +240,24 @@ ApplicationWindow {
         anchors.fill: parent
         anchors.margins: 20
         spacing: 16
+
+        Rectangle {
+            visible: win.errorText !== ""
+            Layout.fillWidth: true
+            implicitHeight: errorLabel.implicitHeight + 20
+            radius: 8
+            color: "#3c161d"
+            border.color: "#f43f5e"
+            Text {
+                id: errorLabel
+                anchors.fill: parent
+                anchors.margins: 10
+                text: win.errorText
+                color: "#fecdd3"
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
+            }
+        }
 
         // Tab 1: Screening Workspace
         ColumnLayout {
@@ -226,6 +302,18 @@ ApplicationWindow {
                 spacing: 10
                 clip: true
                 model: win.candidates
+                Text {
+                    visible: win.candidates.length === 0
+                    anchors.centerIn: parent
+                    width: parent.width - 40
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: "#9fb0cc"
+                    font.pixelSize: 14
+                    text: win.errorText !== ""
+                          ? "No candidates returned due to the backend error above."
+                          : "No screening results yet. Enter a job description and click Run 3-Round Screening."
+                }
                 delegate: Rectangle {
                     width: ListView.view.width
                     height: 98
@@ -416,8 +504,16 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 20
                 spacing: 12
-                Text { text: "Why did John Patel rank higher than Jane Chen?"; color: "#e8eef9"; font.pixelSize: 18; font.bold: true }
-                Text { text: "John Patel (0.892) vs Jane Chen (0.850): Net +0.042\n- Must-have contribution: +0.150 (100% vs 75%, weight 0.60)\n- Nice-to-have contribution: -0.083 (67% vs 100%, weight 0.25)\n- Experience contribution: 0.000 (both exceed 3.0 yrs cutoff)"; color: "#c8d6ef"; font.pixelSize: 14 }
+                Text { text: "Pairwise Comparison & Rank Delta"; color: "#e8eef9"; font.pixelSize: 18; font.bold: true }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: win.rankDeltaText !== ""
+                          ? win.rankDeltaText
+                          : "Run a live 3-round screening session first to inspect pairwise rank explanations and deterministic deltas."
+                    color: "#c8d6ef"
+                    font.pixelSize: 14
+                }
                 Item { Layout.fillHeight: true }
             }
         }

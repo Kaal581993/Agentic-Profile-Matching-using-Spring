@@ -54,7 +54,10 @@ public:
             if (reply->error() == QNetworkReply::NoError && status >= 200 && status < 300) {
                 emit uploadFinished(true, body);
             } else {
-                emit uploadFinished(false, reply->errorString());
+                const QString detail = status > 0
+                    ? QStringLiteral("HTTP %1: %2").arg(status).arg(body.isEmpty() ? reply->errorString() : body.left(300))
+                    : reply->errorString();
+                emit uploadFinished(false, detail);
             }
             reply->deleteLater();
         });

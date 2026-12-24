@@ -9,7 +9,6 @@ const ResumesPage = () => {
     resumes,
     report,
     lastIngestion,
-    liveBackend,
     busy,
     uploadResumeFiles,
     addTextResume,
@@ -121,7 +120,6 @@ const ResumesPage = () => {
               {'\n'}Rejected/Failed files: {lastIngestion.failedFiles.join(', ')}
             </>
           )}
-          {!liveBackend && '\n(Demo Mode — changes update local session state; start Spring Boot on :8080 for persistent disk + pgvector indexing.)'}
         </div>
       )}
 

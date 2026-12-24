@@ -47,7 +47,7 @@ const Navbar = () => {
 
         <div className="header-actions">
           <span className="mode-pill">
-            {liveBackend ? 'Live Spring API' : 'Demo Mode'}
+            {liveBackend ? 'Live Spring API' : 'API Disconnected'}
           </span>
           <ThemeToggle />
         </div>
